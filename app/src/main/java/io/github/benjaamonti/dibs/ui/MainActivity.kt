@@ -1,0 +1,259 @@
+package io.github.benjaamonti.dibs.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.benjaamonti.dibs.R
+import io.github.benjaamonti.dibs.data.AppLanguage
+import io.github.benjaamonti.dibs.data.Advanced
+import io.github.benjaamonti.dibs.data.TmdbItem
+import io.github.benjaamonti.dibs.notifications.NotificationHelper
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    // The language chosen in Ajustes, over the system's (Android 13's per-app language only exists from API 33).
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        NotificationHelper.createNotificationChannel(this)
+        setContent { DibsTheme { App() } }
+    }
+}
+
+/** The three destinations; Heroicons outline when idle, solid when selected, as in Seerr. */
+private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int, @DrawableRes val selectedIcon: Int) {
+    DISCOVER(R.string.tab_discover, R.drawable.hi_sparkles_outline, R.drawable.hi_sparkles_solid),
+    PENDING(R.string.tab_pending, R.drawable.hi_clock_outline, R.drawable.hi_clock_solid),
+    SETTINGS(R.string.tab_settings, R.drawable.hi_cog_outline, R.drawable.hi_cog_solid),
+}
+
+@Composable
+fun App(vm: MainViewModel = viewModel()) {
+    val results by vm.results.collectAsState()
+    val pending by vm.pending.collectAsState()
+    val error by vm.error.collectAsState()
+    val loading by vm.loading.collectAsState()
+    val settingsDraft by vm.settingsDraft.collectAsState()
+    val seerrOptions by vm.seerrOptions.collectAsState()
+    val cfg by vm.config.collectAsState()
+    val serverStatus by vm.serverStatus.collectAsState()
+
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val resources = LocalResources.current
+    var hasNotifPermission by remember {
+        mutableStateOf(NotificationHelper.hasNotificationPermission(context))
+    }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotifPermission = granted
+    }
+    // Re-read on return: it may have been turned on from the system settings
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasNotifPermission = NotificationHelper.hasNotificationPermission(context)
+    }
+
+    // Saveable: survive rotation (the open detail lives in the ViewModel)
+    var tab by rememberSaveable { mutableStateOf(Tab.DISCOVER) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val detailItem by vm.detailItem.collectAsState()
+    val detail by vm.detail.collectAsState()
+    val gridState = rememberLazyGridState() // hoisted: the grid keeps its scroll while a detail is open
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val queue = { item: TmdbItem, seasons: String?, advanced: Advanced ->
+        vm.queue(item, seasons, advanced)
+        if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Debounced search; with empty query shows trending items
+    LaunchedEffect(query, cfg) {
+        if (cfg == null) return@LaunchedEffect
+        if (query.isNotBlank()) delay(400)
+        vm.search(query)
+    }
+
+    val open = detailItem
+    if (open != null) {
+        val queued = pending.find { it.tmdbId == open.id && it.mediaType == open.mediaType }
+        BackHandler { vm.closeDetail() }
+        DetailScreen(
+            item = open,
+            detail = detail,
+            queued = queued,
+            onBack = { vm.closeDetail() },
+            onRetry = { vm.openDetail(open) },
+            options = seerrOptions?.forType(open.mediaType),
+            onQueue = { seasons, advanced -> if (queued == null) queue(open, seasons, advanced) else vm.updateRequest(queued, seasons, advanced) }
+        )
+        return
+    }
+
+    BackHandler(enabled = tab != Tab.DISCOVER) { tab = Tab.DISCOVER } // Back from another tab returns to the start
+    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp // tablets and landscape: navigation rail
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (!wide) DibsNavigationBar(tab, pending.size) { tab = it } },
+    ) { pad ->
+        Row(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+            if (wide) DibsNavigationRail(tab, pending.size) { tab = it }
+            Box(Modifier.weight(1f)) {
+                when (tab) {
+                    Tab.DISCOVER -> DiscoverScreen(
+                        query = query,
+                        onQueryChange = { query = it },
+                        results = results,
+                        pending = pending,
+                        error = error,
+                        loading = loading,
+                        onRetry = { vm.retry() },
+                        needsSetup = cfg?.tmdbToken?.isBlank() == true,
+                        onSetup = { tab = Tab.SETTINGS },
+                        gridState = gridState,
+                        onOpen = { vm.openDetail(it) },
+                        onLoadMore = { vm.loadMore() },
+                    )
+                    Tab.PENDING -> PendingScreen(
+                        pending = pending,
+                        serverStatus = serverStatus,
+                        onSendNow = { vm.sendNow() },
+                        onCancel = { request ->
+                            vm.cancelRequest(request)
+                            snackbar.currentSnackbarData?.dismiss() // a newer removal takes over the bar
+                            scope.launch {
+                                val undo = snackbar.showSnackbar(resources.getString(R.string.removed, request.title), actionLabel = resources.getString(R.string.undo), duration = SnackbarDuration.Long)
+                                if (undo == SnackbarResult.ActionPerformed) vm.restoreRequest(request)
+                            }
+                        },
+                        // The detail fills in the rest (poster, seasons) from TMDB
+                        onOpen = { vm.openDetail(TmdbItem(id = it.tmdbId, mediaType = it.mediaType, title = it.title)) },
+                    )
+                    Tab.SETTINGS -> SettingsScreen(
+                        draft = settingsDraft,
+                        language = AppLanguage.tag(context),
+                        onLanguageChange = { tag ->
+                            AppLanguage.setTag(context, tag)
+                            activity?.recreate() // every text re-reads in the new language; the ViewModel (and the Ajustes draft) survives
+                        },
+                        serverStatus = serverStatus,
+                        onRefreshServer = { vm.checkServerStatus() },
+                        hasNotifPermission = hasNotifPermission,
+                        // The app's notification settings: still works after the system stops showing the dialog (denied twice)
+                        onEnableNotifications = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            )
+                        },
+                        onSave = {
+                            val firstSetup = cfg?.tmdbToken.isNullOrBlank() && it.tmdbToken.isNotBlank()
+                            vm.saveConfig(it)
+                            if (firstSetup) tab = Tab.DISCOVER // straight to the catalog it just unlocked
+                            scope.launch { snackbar.showSnackbar(resources.getString(R.string.settings_saved)) }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Bottom bar: dark navy in the dark theme (user's choice), white in light; pastel indigo when selected. */
+@Composable
+private fun DibsNavigationBar(selected: Tab, pendingCount: Int, onSelect: (Tab) -> Unit) {
+    val c = LocalDibsColors.current
+    Column {
+        HorizontalDivider(color = c.navEdge)
+        NavigationBar(containerColor = c.navBar, tonalElevation = 0.dp) {
+            Tab.entries.forEach { t ->
+                NavigationBarItem(
+                    selected = t == selected,
+                    onClick = { onSelect(t) },
+                    icon = { TabIcon(t, t == selected, pendingCount) },
+                    label = { Text(stringResource(t.label)) },
+                    colors = navColors(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DibsNavigationRail(selected: Tab, pendingCount: Int, onSelect: (Tab) -> Unit) {
+    NavigationRail(containerColor = LocalDibsColors.current.navBar) {
+        Tab.entries.forEach { t ->
+            NavigationRailItem(
+                selected = t == selected,
+                onClick = { onSelect(t) },
+                icon = { TabIcon(t, t == selected, pendingCount) },
+                label = { Text(stringResource(t.label)) },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabIcon(t: Tab, selected: Boolean, pendingCount: Int) {
+    val icon = @Composable { HeroIcon(if (selected) t.selectedIcon else t.icon, contentDescription = null) }
+    if (t == Tab.PENDING && pendingCount > 0) {
+        BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("$pendingCount") } }) { icon() }
+    } else {
+        icon()
+    }
+}
+
+@Composable
+private fun navColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.primary,
+    selectedTextColor = MaterialTheme.colorScheme.primary,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+)

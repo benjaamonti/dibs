@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test APK only: a VPN that WakeUpTest turns on and off from the shell. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service
+            android:name="io.github.benjaamonti.dibs.work.TestVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+        <!-- The shell can't start a BIND_VPN_SERVICE-protected service; a same-package activity can. -->
+        <activity
+            android:name="io.github.benjaamonti.dibs.work.TestVpnToggleActivity"
+            android:exported="true" />
+    </application>
+</manifest>

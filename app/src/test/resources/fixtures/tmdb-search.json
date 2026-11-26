@@ -1,0 +1,126 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "id": 6384,
+      "name": "Keanu Reeves",
+      "original_name": "Keanu Reeves",
+      "popularity": 7.8435,
+      "media_type": "person",
+      "gender": 2,
+      "known_for_department": "Acting",
+      "profile_path": "/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg",
+      "known_for": [
+        {
+          "adult": false,
+          "backdrop_path": "/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "id": 603,
+          "title": "Matrix",
+          "original_title": "The Matrix",
+          "overview": "Thomas Anderson lleva una doble vida: por el día es programador en una importante empresa de software, y por la noche un hacker informático llamado Neo. Su vida no volverá a ser igual cuando unos misteriosos personajes le inviten a descubrir la respuesta a la pregunta que no le deja dormir: ¿qué es Matrix?",
+          "poster_path": "/8rT9kG2EYkZpJmYCuTJNnPDEube.jpg",
+          "media_type": "movie",
+          "original_language": "en",
+          "genre_ids": [
+            28,
+            878
+          ],
+          "popularity": 41.0179,
+          "release_date": "1999-03-31",
+          "softcore": false,
+          "video": false,
+          "vote_average": 8.264,
+          "vote_count": 29338
+        },
+        {
+          "adult": false,
+          "backdrop_path": "/ff2ti5DkA9UYLzyqhQfI2kZqEuh.jpg",
+          "id": 245891,
+          "title": "John Wick",
+          "original_title": "John Wick",
+          "overview": "John Wick es un antiguo asesino a sueldo de Nueva York que se había retirado de la profesión después de perder a su esposa. Pero, al descubrir la oscura trama que la mafia había planeado para acabar con él, arrebatándole lo que más quería, volverá a introducirse en el negocio, esta vez por su cuenta, para vengarse.",
+          "poster_path": "/3sKWhzWiL9xPMOhDO7l6R3y5sNL.jpg",
+          "media_type": "movie",
+          "original_language": "en",
+          "genre_ids": [
+            28,
+            53
+          ],
+          "popularity": 13.6239,
+          "release_date": "2014-10-16",
+          "softcore": false,
+          "video": false,
+          "vote_average": 7.468,
+          "vote_count": 21664
+        },
+        {
+          "adult": false,
+          "backdrop_path": "/Aa9Lx6gotP0szl9tlt5SPCN08oF.jpg",
+          "id": 324552,
+          "title": "John Wick: Pacto de sangre",
+          "original_title": "John Wick: Chapter 2",
+          "overview": "El legendario asesino John Wick se ve obligado a salir del retiro por un ex-asociado que planea obtener el control de un misterioso grupo internacional de asesinos. Obligado a ayudarlo por un juramento de sangre, John emprende un viaje a Roma lleno de adrenalina estremecedora para pelear contra los asesinos más peligrosos del mundo.",
+          "poster_path": "/yIa04BbZMO4pIZ1cvnYB4cZVakd.jpg",
+          "media_type": "movie",
+          "original_language": "en",
+          "genre_ids": [
+            28,
+            53,
+            80
+          ],
+          "popularity": 15.235,
+          "release_date": "2017-02-08",
+          "softcore": false,
+          "video": false,
+          "vote_average": 7.347,
+          "vote_count": 14872
+        }
+      ]
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/kDebOOeVYsRf6JqYxPyJ3TFtEMJ.jpg",
+      "genre_ids": [
+        99
+      ],
+      "id": 1066975,
+      "title": "Keanu Reeves, mesías pop",
+      "original_language": "fr",
+      "original_title": "Keanu Reeves, messie pop",
+      "overview": "Keanu Reeves, un actor extraordinariamente ecléctico, ha dejado una huella indeleble en el cine. Con grandes éxitos y algunos tropiezos, su papel como John Wick simboliza su resiliencia y capacidad para levantarse una y otra vez, reflejando su trayectoria en la industria del entretenimiento.",
+      "popularity": 0.7041,
+      "poster_path": "/kvEqE5xzaoCwb7XjULY9pB5sRta.jpg",
+      "release_date": "2022-12-17",
+      "softcore": false,
+      "video": false,
+      "vote_average": 7.4,
+      "vote_count": 11,
+      "media_type": "movie"
+    },
+    {
+      "adult": false,
+      "backdrop_path": null,
+      "genre_ids": [
+        99
+      ],
+      "id": 317494,
+      "name": "Hooligans: The ARCH Racing Project with Keanu Reeves & Gard Hollinger",
+      "original_language": "en",
+      "original_name": "Hooligans: The ARCH Racing Project with Keanu Reeves & Gard Hollinger",
+      "overview": "",
+      "popularity": 0.841,
+      "poster_path": null,
+      "first_air_date": "2026-07-12",
+      "softcore": false,
+      "vote_average": 0.0,
+      "vote_count": 0,
+      "media_type": "tv",
+      "origin_country": [
+        "US"
+      ]
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 8
+}

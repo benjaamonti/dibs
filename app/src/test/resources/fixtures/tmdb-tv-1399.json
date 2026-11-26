@@ -1,0 +1,291 @@
+{
+  "adult": false,
+  "backdrop_path": "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+  "created_by": [
+    {
+      "id": 9813,
+      "credit_id": "5256c8c219c2956ff604858a",
+      "name": "David Benioff",
+      "original_name": "David Benioff",
+      "gender": 2,
+      "profile_path": "/xvNN5huL0X8yJ7h3IZfGG4O2zBD.jpg"
+    },
+    {
+      "id": 228068,
+      "credit_id": "552e611e9251413fea000901",
+      "name": "D.B. Weiss",
+      "original_name": "D.B. Weiss",
+      "gender": 2,
+      "profile_path": "/6Wt006TIQoDSSnl0YaKihfn3w7K.jpg"
+    }
+  ],
+  "episode_run_time": [],
+  "first_air_date": "2011-04-17",
+  "genres": [
+    {
+      "id": 10765,
+      "name": "Sci-Fi & Fantasy"
+    },
+    {
+      "id": 18,
+      "name": "Drama"
+    },
+    {
+      "id": 10759,
+      "name": "Action & Adventure"
+    }
+  ],
+  "homepage": "https://www.hbo.com/game-of-thrones",
+  "id": 1399,
+  "in_production": false,
+  "languages": [
+    "en"
+  ],
+  "last_air_date": "2019-05-19",
+  "last_episode_to_air": {
+    "id": 1551830,
+    "name": "El Trono de Hierro",
+    "overview": "Tras el devastador ataque a Desembarco del Rey, Daenerys debe enfrentarse a los supervivientes.",
+    "vote_average": 4.476,
+    "vote_count": 481,
+    "air_date": "2019-05-19",
+    "episode_number": 6,
+    "episode_type": "finale",
+    "production_code": "806",
+    "runtime": 80,
+    "season_number": 8,
+    "show_id": 1399,
+    "still_path": "/zBi2O5EJfgTS6Ae0HdAYLm9o2nf.jpg"
+  },
+  "name": "Juego de tronos",
+  "next_episode_to_air": null,
+  "networks": [
+    {
+      "id": 49,
+      "logo_path": "/tuomPhY2UtuPTqqFnKMVHvSb724.png",
+      "name": "HBO",
+      "origin_country": "US"
+    }
+  ],
+  "number_of_episodes": 73,
+  "number_of_seasons": 8,
+  "origin_country": [
+    "US"
+  ],
+  "original_language": "en",
+  "original_name": "Game of Thrones",
+  "overview": "En una tierra donde los veranos duran décadas y los inviernos pueden durar toda una vida, los problemas acechan. Desde las maquinaciones del sur a las salvajes tierras del este, pasando por el helado norte y el milenario muro que protege el reino de las fuerzas tenebrosas, dos poderosas familias mantienen un enfrentamiento letal por gobernar los Siete Reinos de Poniente. Mientras la traición, la lujuria y las fuerzas sobrenaturales sacuden los pilares de los reinos, la sangrienta batalla por el trono de Hierro tendrá consecuencias imprevistas y trascendentales. El invierno se acerca. Que empiece 'Juego de tronos'.",
+  "popularity": 188.1903,
+  "poster_path": "/3hDtRuwTfQQYRst3kjhvp4Cogjw.jpg",
+  "production_companies": [
+    {
+      "id": 12525,
+      "logo_path": null,
+      "name": "Television 360",
+      "origin_country": "US"
+    },
+    {
+      "id": 5820,
+      "logo_path": null,
+      "name": "Generator Entertainment",
+      "origin_country": "GB"
+    },
+    {
+      "id": 12526,
+      "logo_path": null,
+      "name": "Bighead Littlehead",
+      "origin_country": "US"
+    },
+    {
+      "id": 286828,
+      "logo_path": null,
+      "name": "Grok! Television",
+      "origin_country": "US"
+    },
+    {
+      "id": 3268,
+      "logo_path": "/tuomPhY2UtuPTqqFnKMVHvSb724.png",
+      "name": "HBO",
+      "origin_country": "US"
+    },
+    {
+      "id": 258229,
+      "logo_path": null,
+      "name": "Startling Television",
+      "origin_country": "US"
+    }
+  ],
+  "production_countries": [
+    {
+      "iso_3166_1": "GB",
+      "name": "United Kingdom"
+    },
+    {
+      "iso_3166_1": "US",
+      "name": "United States"
+    }
+  ],
+  "seasons": [
+    {
+      "air_date": "2010-12-05",
+      "episode_count": 300,
+      "id": 3627,
+      "name": "Especiales",
+      "overview": "",
+      "poster_path": "/aos6lC1JGYt6ZRL85lgstNsfSeY.jpg",
+      "season_number": 0,
+      "vote_average": 0.0
+    },
+    {
+      "air_date": "2011-04-17",
+      "episode_count": 10,
+      "id": 3624,
+      "name": "Temporada 1",
+      "overview": "Se avecinan problemas en los Siete Reinos de Poniente. Para los motivados habitantes de este mundo visionario, el control del Trono de Hierro de Poniente representa el atractivo de un gran poder. Pero en una tierra donde las estaciones pueden durar toda la vida, el invierno se acerca... y más allá de la Gran Muralla que las protege, un antiguo mal ha regresado. En la primera temporada, la historia se centra en tres áreas principales: las familias Stark y Lannister, cuyos planes de controlar el trono amenazan una paz frágil; la princesa dragón Daenerys, heredera de la antigua dinastía, que espera justo al otro lado del Mar Angosto con su malévolo hermano Viserys; y la Gran Muralla, una enorme barrera de hielo donde se agita un peligro olvidado.",
+      "poster_path": "/vQWuDXgmu1QNxmnUsfvusJVqNNO.jpg",
+      "season_number": 1,
+      "vote_average": 8.4
+    },
+    {
+      "air_date": "2012-04-01",
+      "episode_count": 10,
+      "id": 3625,
+      "name": "Temporada 2",
+      "overview": "Los vientos fríos del invierno se están levantando en Poniente... la guerra se acerca... y cinco reyes continúan su salvaje búsqueda por el control del todopoderoso Trono de Hierro. Con el invierno acercándose rápidamente, el codiciado Trono de Hierro está ocupado por el cruel Joffrey, asesorado por su intrigante madre Cersei y su tío Tyrion. Pero el control de los Lannister sobre el Trono está siendo atacado en muchos frentes. Mientras tanto, un nuevo líder está surgiendo entre los salvajes fuera de la Gran Muralla, añadiendo nuevos peligros para Jon Snow y la orden de la Guardia Nocturna.",
+      "poster_path": "/yZtRt90wNuKXuWWrmAnmDz4IEvL.jpg",
+      "season_number": 2,
+      "vote_average": 8.3
+    },
+    {
+      "air_date": "2013-03-31",
+      "episode_count": 10,
+      "id": 3626,
+      "name": "Temporada 3",
+      "overview": "Duplicidad y traición... nobleza y honor... conquista y triunfo... y, por supuesto, dragones. En la temporada 3, la familia y la lealtad son los temas generales, ya que muchas historias críticas de las dos primeras temporadas llegan a un punto brutal. Mientras tanto, los Lannister mantienen su control sobre Desembarco del Rey, aunque los disturbios en el Norte amenazan con alterar el equilibrio de poder; Robb Stark, Rey del Norte, se enfrenta a una gran calamidad mientras intenta aprovechar sus victorias; un enorme ejército de salvajes liderado por Mance Rayder marcha hacia el Muro; y Daenerys Targaryen, reunida con sus dragones, intenta formar un ejército en su búsqueda por el Trono de Hierro.",
+      "poster_path": "/9GCtmu571WbJZfBqeVejEdU4QJU.jpg",
+      "season_number": 3,
+      "vote_average": 8.4
+    },
+    {
+      "air_date": "2014-04-06",
+      "episode_count": 10,
+      "id": 3628,
+      "name": "Temporada 4",
+      "overview": "La Guerra de los Cinco Reyes está llegando a su fin, pero nuevas intrigas y complots están en marcha, y las facciones supervivientes deben enfrentarse a enemigos no sólo fuera de sus filas, sino también dentro de ellas.",
+      "poster_path": "/AuuDrWTkGQcvyDbkxaU3gKrPolW.jpg",
+      "season_number": 4,
+      "vote_average": 8.5
+    },
+    {
+      "air_date": "2015-04-12",
+      "episode_count": 10,
+      "id": 62090,
+      "name": "Temporada 5",
+      "overview": "La Guerra de los Cinco Reyes, que alguna vez se pensó que estaba llegando a su fin, está entrando en una fase nueva y más caótica. Poniente está al borde del colapso, y muchos están aprovechando lo que pueden mientras el reino implosiona, como un cadáver que prepara un festín para los cuervos.",
+      "poster_path": "/kAMRCBWyYuLxC3r3hSaWCOUZWbe.jpg",
+      "season_number": 5,
+      "vote_average": 8.2
+    },
+    {
+      "air_date": "2016-04-24",
+      "episode_count": 10,
+      "id": 71881,
+      "name": "Temporada 6",
+      "overview": "Tras los impactantes acontecimientos al final de la quinta temporada, los supervivientes de todas partes de Westeros y Essos se reagrupan para seguir adelante, inexorablemente, hacia sus inciertos destinos individuales. Rostros familiares forjarán nuevas alianzas para reforzar sus posibilidades estratégicas de supervivencia, mientras que surgirán nuevos personajes para desafiar el equilibrio de poder en el este, el oeste, el norte y el sur.",
+      "poster_path": "/qBDWhOGuzpDkfuG0Es62ghqFFQg.jpg",
+      "season_number": 6,
+      "vote_average": 8.3
+    },
+    {
+      "air_date": "2017-07-16",
+      "episode_count": 7,
+      "id": 81266,
+      "name": "Temporada 7",
+      "overview": "El largo invierno ya está aquí. Y con ello llega una convergencia de ejércitos y actitudes que se han estado gestando durante años.",
+      "poster_path": "/kHe9Gl4Nv2eBKOe0h7jd7eKZaIJ.jpg",
+      "season_number": 7,
+      "vote_average": 8.2
+    },
+    {
+      "air_date": "2019-04-14",
+      "episode_count": 6,
+      "id": 107971,
+      "name": "Temporada 8",
+      "overview": "La Gran Guerra ha llegado, el Muro ha caído y el ejército de los muertos del Rey Nocturno marcha hacia Poniente. El fin está aquí, pero ¿quién ocupará el Trono de Hierro?",
+      "poster_path": "/eh0vG2mpHzazj3PPfQGlnQcqq2g.jpg",
+      "season_number": 8,
+      "vote_average": 6.2
+    }
+  ],
+  "softcore": false,
+  "spoken_languages": [
+    {
+      "english_name": "English",
+      "iso_639_1": "en",
+      "name": "English"
+    }
+  ],
+  "status": "Ended",
+  "tagline": "Se acerca el invierno",
+  "type": "Scripted",
+  "vote_average": 8.476,
+  "vote_count": 28238,
+  "credits": {
+    "cast": [
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 22970,
+        "known_for_department": "Acting",
+        "name": "Peter Dinklage",
+        "original_name": "Peter Dinklage",
+        "popularity": 5.6215,
+        "profile_path": "/9CAd7wr8QZyIN0E7nm8v1B6WkGn.jpg",
+        "character": "Tyrion 'The Halfman' Lannister",
+        "credit_id": "5256c8b219c2956ff6047cd8",
+        "order": 0
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 239019,
+        "known_for_department": "Acting",
+        "name": "Kit Harington",
+        "original_name": "Kit Harington",
+        "popularity": 3.4775,
+        "profile_path": "/iGXlJbExWwZmo9sUDsYuzf4Sv4y.jpg",
+        "character": "Jon Snow",
+        "credit_id": "5256c8af19c2956ff6047af6",
+        "order": 1
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 12795,
+        "known_for_department": "Acting",
+        "name": "Nikolaj Coster-Waldau",
+        "original_name": "Nikolaj Coster-Waldau",
+        "popularity": 3.8958,
+        "profile_path": "/rpFOERbHkj7GWxkinUNiQ76sSGk.jpg",
+        "character": "Sir Jaime 'Kingslayer' Lannister",
+        "credit_id": "5256c8ad19c2956ff604793e",
+        "order": 5
+      }
+    ],
+    "crew": [
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 2301155,
+        "known_for_department": "Writing",
+        "name": "Gursimran Sandhu",
+        "original_name": "Gursimran Sandhu",
+        "popularity": 0.4463,
+        "profile_path": null,
+        "credit_id": "69ed2ace9c99883059d48d0f",
+        "department": "Writing",
+        "job": "Staff Writer"
+      }
+    ]
+  }
+}
