@@ -115,4 +115,9 @@
         <item quantity="one">%d request was sent with changes</item>
         <item quantity="other">%d requests were sent with changes</item>
     </plurals>
+    <string name="first_run_title">Set up Dibs</string>
+    <string name="setup_intro">Dibs sends the movies and series you pick to your Seerr, even while it\'s off: they wait in a queue and go out on their own when it\'s back. To start, connect Seerr and TMDB.</string>
+    <string name="setup_save">Save and start</string>
+    <string name="setup_later">Set up later</string>
+    <string name="setup_later_hint">You can do it anytime in Settings.</string>
 </resources>

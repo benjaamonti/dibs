@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.benjaamonti.dibs.data.Config
 import io.github.benjaamonti.dibs.data.ServerStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,5 +67,23 @@ class ScreenStatesTest {
         compose.waitForIdle()
         shown = true
         compose.onNodeWithText("http://10.0.0.5:5055").assertExists()
+    }
+
+    @Test
+    fun setup_savesWhatWasTyped_orSkips() {
+        val draft = SettingsDraft(Config())
+        var saved: Config? = null
+        var skipped = false
+        compose.setContent { DibsTheme { SetupScreen(draft, onSave = { saved = it }, onSkip = { skipped = true }) } }
+
+        compose.onNodeWithContentDescription(s(R.string.server_url)).performTextReplacement("http://")
+        compose.onNodeWithText(s(R.string.setup_save)).assertIsNotEnabled() // not a URL yet
+
+        compose.onNodeWithContentDescription(s(R.string.server_url)).performTextReplacement("192.168.1.10:5055")
+        compose.onNodeWithText(s(R.string.setup_save)).assertIsEnabled().performClick()
+        assertEquals("http://192.168.1.10:5055", saved?.seerrUrl)
+
+        compose.onNodeWithText(s(R.string.setup_later)).performClick()
+        assertTrue(skipped)
     }
 }

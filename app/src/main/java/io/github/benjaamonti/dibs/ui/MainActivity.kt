@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -17,7 +18,9 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -28,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -37,7 +42,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.benjaamonti.dibs.R
 import io.github.benjaamonti.dibs.data.AppLanguage
-import io.github.benjaamonti.dibs.data.Advanced
+import io.github.benjaamonti.dibs.data.Onboarding
 import io.github.benjaamonti.dibs.data.TmdbItem
 import io.github.benjaamonti.dibs.notifications.NotificationHelper
 import kotlinx.coroutines.delay
@@ -98,11 +103,23 @@ fun App(vm: MainViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val queue = { item: TmdbItem, seasons: String?, advanced: Advanced ->
-        vm.queue(item, seasons, advanced)
-        if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    // First run, once: the notification question (the system dialog shows over the setup screen), then the setup.
+    var firstRun by remember { mutableStateOf(!Onboarding.done(context)) }
+    var askedNotifications by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(firstRun) {
+        if (firstRun && !askedNotifications && !hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            askedNotifications = true
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+    val finishFirstRun = { Onboarding.finish(context); firstRun = false }
+    if (firstRun) {
+        val config = cfg ?: return // config still loading: no flash of the app behind the setup
+        if (Onboarding.needsSetup(config)) {
+            SetupScreen(settingsDraft, onSave = { vm.saveConfig(it); finishFirstRun() }, onSkip = finishFirstRun)
+            return
+        }
+        LaunchedEffect(Unit) { finishFirstRun() } // already set up (an update from 1.0): straight in
     }
 
     // Debounced search; with empty query shows trending items
@@ -123,21 +140,47 @@ fun App(vm: MainViewModel = viewModel()) {
             onBack = { vm.closeDetail() },
             onRetry = { vm.openDetail(open) },
             options = seerrOptions?.forType(open.mediaType),
-            onQueue = { seasons, advanced -> if (queued == null) queue(open, seasons, advanced) else vm.updateRequest(queued, seasons, advanced) }
+            onQueue = { seasons, advanced -> if (queued == null) vm.queue(open, seasons, advanced) else vm.updateRequest(queued, seasons, advanced) }
         )
         return
     }
 
-    BackHandler(enabled = tab != Tab.DISCOVER) { tab = Tab.DISCOVER } // Back from another tab returns to the start
+    val focus = LocalFocusManager.current
+    // The app's start: Descubrir, no search, the grid at the top of trending.
+    val backToTrending = {
+        tab = Tab.DISCOVER
+        query = ""
+        focus.clearFocus()
+        scope.launch { gridState.animateScrollToItem(0) }
+    }
+    // Back walks to the start first (a search, another tab); only from the start does it leave the app.
+    // With the keyboard up, the first Back only hides it, as everywhere on Android: the results stay.
+    val keyboardUp = WindowInsets.isImeVisible
+    BackHandler(enabled = tab != Tab.DISCOVER || query.isNotEmpty()) { if (keyboardUp) focus.clearFocus() else backToTrending() }
+    val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var lastDiscoverTap by remember { mutableLongStateOf(0L) }
+    // A double tap on Descubrir (only a double tap) does what Back does: back to the start.
+    val selectTab = { t: Tab ->
+        tab = t
+        if (t == Tab.DISCOVER) {
+            val now = SystemClock.uptimeMillis()
+            if (now - lastDiscoverTap <= doubleTap) {
+                backToTrending()
+                lastDiscoverTap = 0L // a third quick tap starts a new pair
+            } else {
+                lastDiscoverTap = now
+            }
+        }
+    }
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp // tablets and landscape: navigation rail
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { if (!wide) DibsNavigationBar(tab, pending.size) { tab = it } },
+        bottomBar = { if (!wide) DibsNavigationBar(tab, pending.size, selectTab) },
     ) { pad ->
         Row(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
-            if (wide) DibsNavigationRail(tab, pending.size) { tab = it }
+            if (wide) DibsNavigationRail(tab, pending.size, selectTab)
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     Tab.DISCOVER -> DiscoverScreen(

@@ -33,8 +33,8 @@ Cuando estás fuera de casa y tu servidor doméstico (Plex/Jellyfin + Seerr + Ra
 
 ## Configuración
 
-En la pestaña **Ajustes** de la barra inferior, ingresa:
-1. **URL de Seerr:** Dirección de tu servidor (ej. `http://192.168.1.10:5055`; si falta `http://` se agrega solo).
+La primera vez que abrís la app te pide permiso para las notificaciones y después te muestra una pantalla para conectarla (se puede saltear y completar más tarde). Los mismos datos están siempre en la pestaña **Ajustes**:
+1. **URL de Seerr:** Dirección de tu servidor (ej. `http://192.168.1.10:5055`; si falta `http://` se agrega solo). También acepta `https://`: con un certificado público (Let's Encrypt, Tailscale, un proxy inverso) funciona directo; con uno propio, instalá tu CA en Android (Ajustes › Seguridad › Cifrado y credenciales).
 2. **API Key de Seerr:** Obtenida en Seerr > Ajustes > General > Clave API.
 3. **Token de TMDB:** Token de lectura ("API Read Access Token") de themoviedb.org > Ajustes > API.
 4. **Solo Wi-Fi** (activado por defecto): la cola se envía solo por Wi-Fi. Desactivalo si tu Seerr es accesible por datos móviles (p. ej. con Tailscale).

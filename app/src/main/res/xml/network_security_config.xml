@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Seerr lives on a home server, at whatever address the user types: plain http on the LAN is normal (the app only sends
+  the API key after the server proves to be Seerr), and https works with any public certificate (Let's Encrypt,
+  Tailscale, a reverse proxy) or, for a self-signed one, with a home CA the user installed in Android's settings
+  (Security › Encryption & credentials). TMDB is a known public service: https only, system certificates only, so no
+  installed certificate can ever read the TMDB token.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" tools:ignore="AcceptsUserCertificates" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">themoviedb.org</domain>
+        <domain includeSubdomains="true">tmdb.org</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

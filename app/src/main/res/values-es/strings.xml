@@ -120,4 +120,9 @@
         <item quantity="many">%d pedidos se enviaron con cambios</item>
         <item quantity="other">%d pedidos se enviaron con cambios</item>
     </plurals>
+    <string name="first_run_title">Configurá Dibs</string>
+    <string name="setup_intro">Dibs le pide a tu Seerr las películas y series que elegís, aunque esté apagado: esperan en cola y se envían solas cuando vuelve. Para empezar, conectá Seerr y TMDB.</string>
+    <string name="setup_save">Guardar y empezar</string>
+    <string name="setup_later">Configurar más tarde</string>
+    <string name="setup_later_hint">Podés hacerlo cuando quieras en Ajustes.</string>
 </resources>

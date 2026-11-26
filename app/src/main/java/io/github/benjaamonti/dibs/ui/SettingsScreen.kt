@@ -38,6 +38,63 @@ class SettingsDraft(saved: Config) {
     val key = TextFieldState(saved.seerrKey)
     val tmdb = TextFieldState(saved.tmdbToken)
     var wifiOnly by mutableStateOf(saved.wifiOnly)
+
+    /** What a save would store; null while the URL isn't valid. */
+    fun toConfig(): Config? = normalizeSeerrUrl(url)?.let { Config(it, key.text.toString(), tmdb.text.toString(), wifiOnly) }
+}
+
+/** Keys on screen: no screenshots, recordings or recents thumbnail while the caller is shown. */
+@Composable
+internal fun SecureWindow() {
+    val activity = LocalActivity.current
+    DisposableEffect(activity) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+}
+
+/** The connection fields, shared by Ajustes and the first-run setup. */
+@Composable
+internal fun SeerrUrlField(draft: SettingsDraft) {
+    val valid = normalizeSeerrUrl(draft.url) != null
+    Field(stringResource(R.string.server_url)) { name ->
+        OutlinedTextField(
+            value = draft.url,
+            onValueChange = { draft.url = it },
+            placeholder = { Text("http://192.168.1.10:5055") },
+            singleLine = true,
+            isError = !valid,
+            supportingText = { Text(stringResource(if (valid) R.string.url_scheme_added else R.string.url_invalid)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+            shape = MaterialTheme.shapes.small,
+            colors = fieldColors(),
+            modifier = name,
+        )
+    }
+}
+
+@Composable
+internal fun SeerrKeyField(draft: SettingsDraft) = Field(stringResource(R.string.api_key)) { name ->
+    OutlinedSecureTextField(
+        state = draft.key,
+        supportingText = { Text(stringResource(R.string.api_key_help)) },
+        textObfuscationMode = TextObfuscationMode.Hidden,
+        shape = MaterialTheme.shapes.small,
+        colors = fieldColors(),
+        modifier = name,
+    )
+}
+
+@Composable
+internal fun TmdbTokenField(draft: SettingsDraft) = Field(stringResource(R.string.tmdb_token)) { name ->
+    OutlinedSecureTextField(
+        state = draft.tmdb,
+        supportingText = { Text(stringResource(R.string.tmdb_token_help)) },
+        textObfuscationMode = TextObfuscationMode.Hidden,
+        shape = MaterialTheme.shapes.small,
+        colors = fieldColors(),
+        modifier = name,
+    )
 }
 
 @Composable
@@ -51,19 +108,11 @@ fun SettingsScreen(
     onLanguageChange: (String) -> Unit,
     onSave: (Config) -> Unit,
 ) {
-    // Keys on screen: no screenshots, recordings or recents thumbnail while this screen is shown.
-    val activity = LocalActivity.current
-    DisposableEffect(activity) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    SecureWindow()
     if (draft == null) return
 
-    var url by draft::url
-    val key = draft.key
-    val tmdb = draft.tmdb
     var wifiOnly by draft::wifiOnly
-    val validUrl = normalizeSeerrUrl(url) // null = can't be saved
+    val config = draft.toConfig() // null = can't be saved
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = gutter() // tablets: a centred column, still scrollable from anywhere
@@ -79,44 +128,11 @@ fun SettingsScreen(
 
             Group("Seerr") {
                 ServerStatusAlert(serverStatus, onRefreshServer) // the one place the connection shows, next to what sets it up
-                Field(stringResource(R.string.server_url)) { name ->
-                    OutlinedTextField(
-                        value = url,
-                        onValueChange = { url = it },
-                        placeholder = { Text("http://192.168.1.10:5055") },
-                        singleLine = true,
-                        isError = validUrl == null,
-                        supportingText = { Text(stringResource(if (validUrl == null) R.string.url_invalid else R.string.url_scheme_added)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                        shape = MaterialTheme.shapes.small,
-                        colors = fieldColors(),
-                        modifier = name,
-                    )
-                }
-                Field(stringResource(R.string.api_key)) { name ->
-                    OutlinedSecureTextField(
-                        state = key,
-                        supportingText = { Text(stringResource(R.string.api_key_help)) },
-                        textObfuscationMode = TextObfuscationMode.Hidden,
-                        shape = MaterialTheme.shapes.small,
-                        colors = fieldColors(),
-                        modifier = name,
-                    )
-                }
+                SeerrUrlField(draft)
+                SeerrKeyField(draft)
             }
 
-            Group("TMDB") {
-                Field(stringResource(R.string.tmdb_token)) { name ->
-                    OutlinedSecureTextField(
-                        state = tmdb,
-                        supportingText = { Text(stringResource(R.string.tmdb_token_help)) },
-                        textObfuscationMode = TextObfuscationMode.Hidden,
-                        shape = MaterialTheme.shapes.small,
-                        colors = fieldColors(),
-                        modifier = name,
-                    )
-                }
-            }
+            Group("TMDB") { TmdbTokenField(draft) }
 
             Group(stringResource(R.string.delivery)) {
                 // Off the main screens (user's call): the prompt lives with the delivery settings it is about.
@@ -156,8 +172,8 @@ fun SettingsScreen(
 
             PrimaryButton(
                 stringResource(R.string.save),
-                onClick = { onSave(Config(validUrl!!, key.text.toString(), tmdb.text.toString(), wifiOnly)) },
-                enabled = validUrl != null,
+                onClick = { config?.let(onSave) },
+                enabled = config != null,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -223,7 +239,7 @@ private fun Field(label: String, input: @Composable (Modifier) -> Unit) =
     }
 
 @Composable
-private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) =
+internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         content()
