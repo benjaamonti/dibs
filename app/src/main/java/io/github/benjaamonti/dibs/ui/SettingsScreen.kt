@@ -1,8 +1,6 @@
 package io.github.benjaamonti.dibs.ui
 
 import android.os.Build
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,16 +39,6 @@ class SettingsDraft(saved: Config) {
 
     /** What a save would store; null while the URL isn't valid. */
     fun toConfig(): Config? = normalizeSeerrUrl(url)?.let { Config(it, key.text.toString(), tmdb.text.toString(), wifiOnly) }
-}
-
-/** Keys on screen: no screenshots, recordings or recents thumbnail while the caller is shown. */
-@Composable
-internal fun SecureWindow() {
-    val activity = LocalActivity.current
-    DisposableEffect(activity) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
 }
 
 /** The connection fields, shared by Ajustes and the first-run setup. */
@@ -108,7 +96,6 @@ fun SettingsScreen(
     onLanguageChange: (String) -> Unit,
     onSave: (Config) -> Unit,
 ) {
-    SecureWindow()
     if (draft == null) return
 
     var wifiOnly by draft::wifiOnly

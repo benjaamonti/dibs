@@ -3,6 +3,7 @@ package io.github.benjaamonti.dibs.ui
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -89,6 +90,11 @@ fun App(vm: MainViewModel = viewModel()) {
     ) { granted ->
         hasNotifPermission = granted
     }
+    val lanPermission = "android.permission.ACCESS_LOCAL_NETWORK"
+    val lanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.checkServerStatus() }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 37 && context.checkSelfPermission(lanPermission) != PackageManager.PERMISSION_GRANTED) lanLauncher.launch(lanPermission)
+    }
     // Re-read on return: it may have been turned on from the system settings
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         hasNotifPermission = NotificationHelper.hasNotificationPermission(context)
@@ -153,10 +159,10 @@ fun App(vm: MainViewModel = viewModel()) {
         focus.clearFocus()
         scope.launch { gridState.animateScrollToItem(0) }
     }
-    // Back walks to the start first (a search, another tab); only from the start does it leave the app.
+    // Back from another tab returns to Descubrir with the search intact; from Descubrir it clears the search; then it leaves the app.
     // With the keyboard up, the first Back only hides it, as everywhere on Android: the results stay.
     val keyboardUp = WindowInsets.isImeVisible
-    BackHandler(enabled = tab != Tab.DISCOVER || query.isNotEmpty()) { if (keyboardUp) focus.clearFocus() else backToTrending() }
+    BackHandler(enabled = tab != Tab.DISCOVER || query.isNotEmpty()) { if (keyboardUp) focus.clearFocus() else if (tab != Tab.DISCOVER) tab = Tab.DISCOVER else backToTrending() }
     val doubleTap = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastDiscoverTap by remember { mutableLongStateOf(0L) }
     // A double tap on Descubrir (only a double tap) does what Back does: back to the start.

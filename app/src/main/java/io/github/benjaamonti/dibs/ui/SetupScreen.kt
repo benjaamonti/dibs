@@ -36,7 +36,6 @@ import io.github.benjaamonti.dibs.data.Config
  */
 @Composable
 fun SetupScreen(draft: SettingsDraft?, onSave: (Config) -> Unit, onSkip: () -> Unit) {
-    SecureWindow()
     if (draft == null) return
     val config = draft.toConfig() // null = the URL isn't valid yet
 
