@@ -86,7 +86,7 @@ data class DibsColors(
     val tv: Color,
     val badgeInk: Color, // series pill text
     // Seerr's states, on poster dots and badges. Yellow is not among them: it means "waiting on this phone".
-    val requested: Color, // requested / pending / processing: blue
+    val requested: Color, // requested / pending / processing: neutral Text
     val requestedInk: Color,
     val available: Color, // green
     val availableInk: Color,
@@ -112,13 +112,13 @@ private val DarkDibs = DibsColors(
     buttonBorder = Mocha.Lavender,
     navBar = Mocha.Crust, // the darkest Mocha step, in place of the earlier navy
     navEdge = Mocha.Surface0,
-    movie = Mocha.Text, // a neutral label beside the mauve SERIES: colour stays for status (user's pick, 2026-12-01)
-    movieBorder = Mocha.Text,
-    movieInk = Mocha.Crust, // 13:1
+    movie = Mocha.Blue, // blue again (user, 1.3.1); "requested" took the neutral Text
+    movieBorder = Mocha.Blue,
+    movieInk = Mocha.Crust, // 8.9:1
     tv = Mocha.Mauve,
     badgeInk = Mocha.Crust,
-    requested = Mocha.Blue,
-    requestedInk = Mocha.Crust,
+    requested = Mocha.Text, // neutral: blue is the MOVIE pill
+    requestedInk = Mocha.Crust, // 13:1
     available = Mocha.Green,
     availableInk = Mocha.Crust,
     partial = Mocha.Peach,
@@ -143,13 +143,13 @@ private val LightDibs = DibsColors(
     buttonBorder = Latte.Lavender,
     navBar = Latte.Base,
     navEdge = Latte.Surface0,
-    movie = Latte.Text,
-    movieBorder = Latte.Text,
-    movieInk = Color.White, // 8:1
+    movie = Latte.Blue,
+    movieBorder = Latte.Blue,
+    movieInk = Color.White, // Base on Blue is 4.3:1, white 4.9:1
     tv = Latte.Mauve,
     badgeInk = Color.White, // white on Mauve 5:1
-    requested = Latte.Blue,
-    requestedInk = Color.White, // Base on Blue is 4.3:1, white 4.9:1
+    requested = Latte.Text,
+    requestedInk = Color.White, // 8:1
     available = Latte.Green,
     availableInk = Mocha.Crust, // white on Latte's green is 3.2:1, Crust 5.6:1
     partial = Latte.Peach,

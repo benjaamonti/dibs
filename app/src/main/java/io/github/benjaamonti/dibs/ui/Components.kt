@@ -56,7 +56,7 @@ fun PageHeader(text: String, modifier: Modifier = Modifier) =
 /** Settings › Show MOVIE / SERIES: false hides every [TypePill]. */
 val LocalShowTypePill = compositionLocalOf { true }
 
-/** Top-left pill on posters: PELÍCULA light (Text), SERIE purple, 80 % fill with a solid border. */
+/** Top-left pill on posters: PELÍCULA blue, SERIE purple, 80 % fill with a solid border. */
 @Composable
 fun TypePill(mediaType: String, modifier: Modifier = Modifier) {
     if (!LocalShowTypePill.current) return // turned off in Settings
@@ -91,7 +91,7 @@ private fun remoteColors(state: String): Triple<Color, Color, Color> {
         "available" -> Triple(c.available, c.available, c.availableInk)
         "partial" -> Triple(c.partial, c.partial, c.partialInk) // not yellow: that's the phone's queue
         "declined" -> Triple(c.refusedFill, c.refused, c.refusedInk)
-        else -> Triple(c.requested, c.requested, c.requestedInk) // requested, pending, processing: blue
+        else -> Triple(c.requested, c.requested, c.requestedInk) // requested, pending, processing: neutral
     }
 }
 

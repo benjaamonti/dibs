@@ -132,7 +132,11 @@
     <string name="last_air_date">Última emisión</string>
     <string name="runtime">Duración</string>
     <string name="episode_runtime">Duración del episodio</string>
-    <string name="minutes">%1$d minutos</string>
+    <plurals name="minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="many">%d minutos</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
     <string name="original_language">Idioma original</string>
     <string name="production_country">País de producción</string>
     <string name="network">Cadena</string>

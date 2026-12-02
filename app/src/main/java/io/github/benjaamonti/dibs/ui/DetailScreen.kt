@@ -305,7 +305,7 @@ private fun DetailHeader(d: TmdbItem, mediaType: String, queued: PendingRequest?
                 if (queued != null) StatusBadge(stringResource(if (queued.lastError != null) R.string.status_refused else R.string.status_queued), refused = queued.lastError != null)
             }
             Text(d.displayTitle, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
-            val facts = listOf(d.certification(region).orEmpty(), d.year, d.minutes?.let { stringResource(R.string.minutes, it) }.orEmpty(), d.genres.joinToString(", ") { it.name }).filter { it.isNotEmpty() }
+            val facts = listOf(d.certification(region).orEmpty(), d.year, d.minutes?.let { pluralStringResource(R.plurals.minutes, it, it) }.orEmpty(), d.genres.joinToString(", ") { it.name }).filter { it.isNotEmpty() }
             if (facts.isNotEmpty()) {
                 Text(
                     facts.joinToString("  |  "),

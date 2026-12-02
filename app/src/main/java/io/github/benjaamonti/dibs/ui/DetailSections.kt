@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -42,7 +43,7 @@ internal fun InfoTable(d: TmdbItem, isTv: Boolean, region: String, locale: Local
         stringResource(if (isTv) R.string.first_air_date else R.string.release_dates) to
             if (isTv) date(d.firstAirDate) else releases.joinToString("\n").ifEmpty { date(d.releaseDate) },
         stringResource(R.string.last_air_date) to if (isTv) date(d.lastAirDate) else null,
-        stringResource(if (isTv) R.string.episode_runtime else R.string.runtime) to d.minutes?.let { stringResource(R.string.minutes, it) },
+        stringResource(if (isTv) R.string.episode_runtime else R.string.runtime) to d.minutes?.let { pluralStringResource(R.plurals.minutes, it, it) },
         stringResource(R.string.episodes_total) to d.numberOfEpisodes.takeIf { isTv && it > 0 }?.toString(),
         stringResource(R.string.revenue) to d.revenue.takeIf { it > 0 }?.let(money::format),
         stringResource(R.string.budget) to d.budget.takeIf { it > 0 }?.let(money::format),
