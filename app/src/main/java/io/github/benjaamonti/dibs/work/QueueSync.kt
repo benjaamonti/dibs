@@ -3,6 +3,7 @@ package io.github.benjaamonti.dibs.work
 import android.content.Context
 import io.github.benjaamonti.dibs.data.PendingDao
 import io.github.benjaamonti.dibs.data.PendingRequest
+import io.github.benjaamonti.dibs.data.RemoteRequest
 import io.github.benjaamonti.dibs.data.SeerrClient
 import io.github.benjaamonti.dibs.data.SendResult
 import io.github.benjaamonti.dibs.data.SeerrOptions
@@ -103,4 +104,20 @@ suspend fun syncQueue(
         if (!wifiOnly) add(if (net.onVpn) WakeUp.VPN_DROP else WakeUp.VPN)
     }
     SyncResult(sent, waitFor, newlyRefused, retrySoon = unreachable && attempt < QUICK_RETRIES, adjusted)
+}
+
+/** Syncing and deleting never overlap: a sync that read the list before a delete must not put the row back. */
+private val remoteLock = Mutex()
+
+/** Deletes a request Seerr has ([withMedia]: also its files); the local row goes only if Seerr did it. */
+suspend fun deleteRemote(dao: PendingDao, seerr: SeerrClient, r: RemoteRequest, withMedia: Boolean): Boolean = remoteLock.withLock {
+    val ok = if (withMedia) seerr.deleteMedia(r) else seerr.deleteRequests(r)
+    if (ok) dao.deleteRemote(r.mediaType, r.tmdbId)
+    ok
+}
+
+/** Makes the local copy of the user's Seerr requests match Seerr's. Seerr can't be asked: nothing changes. */
+suspend fun syncRemote(dao: PendingDao, seerr: SeerrClient) = remoteLock.withLock {
+    val known = dao.getRemote().associateBy { it.mediaType to it.tmdbId }
+    seerr.requests(known)?.let { dao.replaceRemote(it) }
 }

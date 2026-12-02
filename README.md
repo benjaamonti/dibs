@@ -9,16 +9,21 @@ Cuando estás fuera de casa y tu servidor doméstico (Plex/Jellyfin + Seerr + Ra
 ## Características principales
 
 - **Búsqueda offline-first:** Tendencias, sinopsis, detalles y pósters se consultan directamente contra la API de TMDB (The Movie Database). La app es completamente funcional aunque el servidor Seerr esté apagado.
-- **Detalle y temporadas:** Al tocar un póster se ve la sinopsis, año, géneros y reparto. En las series se eligen las temporadas a pedir (o todas, incluidos los especiales), y se pueden cambiar mientras el pedido sigue en cola tocándolo en Pendientes.
+- **Detalle completo, como en Seerr:** sinopsis, eslogan, clasificación, duración y géneros; una tabla con estado, fechas de estreno (cines, digital, físico) o de emisión, recaudación, presupuesto, idioma y país originales, dirección, guion, creadores, estudios o cadena y la nota de TMDB; dónde se ve en streaming en tu país; enlaces a TMDB, IMDb y TheTVDB; la colección (con sus otras películas); reparto con fotos y personajes; recomendaciones y títulos similares; palabras clave.
+- **Temporadas y episodios:** en las series se eligen las temporadas a pedir (o todas, incluidos los especiales). Cada temporada se despliega para ver sus episodios con título, fecha, sinopsis e imagen. Las temporadas que Seerr ya tiene aparecen bloqueadas (tocarlas avisa "Ya en Seerr") y nunca se piden de nuevo. Mientras un pedido sigue en el teléfono, sus temporadas se cambian tocándolo en Pedidos.
+- **Pedidos sincronizados con Seerr:** la pestaña **Pedidos** muestra arriba lo que todavía está solo en el teléfono (sección "Pendientes", visible solo si hay algo) y debajo tus pedidos en Seerr, con póster, año, temporadas, estado (pedido, procesando, disponible, disponible en parte, rechazado) y cuándo se pidió. La lista se descarga al conectarse con Seerr, al recuperar la red y en cada envío en segundo plano; lo que borrás en el servidor desaparece de la app. En Descubrir, los pósters marcan con un ícono lo que ya está en Seerr.
+- **Borrar deslizando:** deslizar un pedido de Seerr lo elimina (los archivos quedan) o borra la película o serie de Radarr/Sonarr con sus archivos. Qué hace cada lado y si pregunta antes se elige en Ajustes; por defecto deslizar a la izquierda elimina el pedido, y siempre pregunta.
 - **Cola local en Room:** Cada solicitud almacena el `tmdbId`, tipo de medio (`movie` o `tv`), título, URL del póster y temporadas elegidas, con clave única `(mediaType, tmdbId)` para impedir duplicados.
 - **Sincronización en segundo plano con WorkManager:**
   - Chequeo de estado previo (`GET /api/v1/status` con timeout de 5s) para verificar que el servidor esté activo antes de intentar enviar pedidos.
   - Envío automático de solicitudes (`POST /api/v1/request`).
-  - Manejo de códigos HTTP: `200` y `409` (ya solicitado previamente) se consideran éxitos y remueven el ítem de la cola; si Seerr rechaza un pedido (API key inválida, sin permiso, sin cuota) queda en la cola y Pendientes muestra el motivo.
+  - Descarga de tus pedidos (`GET /api/v1/request?requestedBy=…`, títulos desde `GET /api/v1/{movie|tv}/{id}`); borrado con `DELETE /api/v1/request/{id}` y, para quitar archivos, `DELETE /api/v1/media/{id}/file` y `DELETE /api/v1/media/{id}`.
+  - Manejo de códigos HTTP: `200` y `409` (ya solicitado previamente) se consideran éxitos y remueven el ítem de la cola; si Seerr rechaza un pedido (API key inválida, sin permiso, sin cuota) queda en la cola y Pedidos muestra el motivo.
   - Disparadores: al encolar un ítem, al abrir la app y periódicamente cada 15 minutos. Si quedan pedidos sin enviar, también apenas el teléfono se conecta a un Wi-Fi o, con "Solo Wi-Fi" desactivado, cuando una VPN como Tailscale se conecta o se cae (aunque la app esté cerrada).
 - **Opciones avanzadas de Seerr:** perfil de calidad, carpeta raíz y etiquetas, como en el diálogo de pedido de Seerr (con los predeterminados de anime para anime). Se leen de Seerr cuando está en línea y se guardan en el teléfono, así funcionan sin conexión. Si al enviar algo ya no existe en el servidor, se usa el predeterminado o se quita la etiqueta, y una notificación lo avisa.
 - **Errores claros:** los errores de TMDB dicen qué pasó y tienen "Reintentar" (y se reintentan solos cuando vuelve la red); el estado de Seerr se ve en Ajustes; Ajustes valida la URL.
 - **Idioma:** español o inglés (o el del sistema), en Ajustes. Títulos y sinopsis de TMDB vienen en ese idioma.
+- **Pantalla:** la etiqueta PELÍCULA / SERIE se puede ocultar en Ajustes › Pantalla.
 
 ## Stack tecnológico
 
@@ -38,21 +43,7 @@ La primera vez que abrís la app te pide permiso para las notificaciones y despu
 2. **API Key de Seerr:** Obtenida en Seerr > Ajustes > General > Clave API.
 3. **Token de TMDB:** Token de lectura ("API Read Access Token") de themoviedb.org > Ajustes > API.
 4. **Solo Wi-Fi** (activado por defecto): la cola se envía solo por Wi-Fi. Desactivalo si tu Seerr es accesible por datos móviles (p. ej. con Tailscale).
-
-## Versión release
-
-La llave de firma vive fuera del repo y su contraseña no se escribe en ningún archivo: `scripts/release.sh` la pide (sin mostrarla) y se la pasa solo a esa compilación.
-
-1. Crear la llave, una sola vez:
-   ```bash
-   mkdir -p ~/.android-signing && chmod 700 ~/.android-signing
-   keytool -genkeypair -v -storetype PKCS12 -keystore ~/.android-signing/dibs-release.jks \
-       -alias dibs -keyalg RSA -keysize 4096 -validity 10000
-   chmod 600 ~/.android-signing/dibs-release.jks
-   ```
-2. Guardar una copia de `dibs-release.jks` y su contraseña (por ejemplo en un gestor de contraseñas). Sin ellas no se puede actualizar la app instalada.
-3. Compilar: `./scripts/release.sh` → `app/build/outputs/apk/release/app-release.apk`. Otra ubicación de la llave: `DIBS_KEYSTORE=/ruta/a/la.jks ./scripts/release.sh`.
-4. Para cada versión nueva, subir `versionCode` (y `versionName`) en `app/build.gradle.kts`.
+5. **Deslizar un pedido** (opcional): la acción de cada lado (nada, eliminar pedido, borrar archivos) y si pregunta antes de eliminar un pedido o borrar archivos. Borrar archivos no se puede deshacer.
 
 ## Créditos
 

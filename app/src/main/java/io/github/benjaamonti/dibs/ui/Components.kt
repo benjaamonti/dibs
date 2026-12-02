@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.compositionLocalOf
 import io.github.benjaamonti.dibs.data.UiText
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.benjaamonti.dibs.R
 import io.github.benjaamonti.dibs.data.PendingRequest
+import io.github.benjaamonti.dibs.data.RemoteRequest
 import io.github.benjaamonti.dibs.data.TmdbItem
 
 /** Content never gets wider than this: phones are unaffected, tablets get a centred column. */
@@ -51,15 +53,19 @@ fun UiText.text(): String = stringResource(id, *args.toTypedArray())
 fun PageHeader(text: String, modifier: Modifier = Modifier) =
     Text(text, style = MaterialTheme.typography.headlineMedium, color = LocalDibsColors.current.header, modifier = modifier)
 
-/** Top-left pill on posters: PELÍCULA blue, SERIE purple, 80 % fill with a solid border. */
+/** Settings › Show MOVIE / SERIES: false hides every [TypePill]. */
+val LocalShowTypePill = compositionLocalOf { true }
+
+/** Top-left pill on posters: PELÍCULA light (Text), SERIE purple, 80 % fill with a solid border. */
 @Composable
 fun TypePill(mediaType: String, modifier: Modifier = Modifier) {
+    if (!LocalShowTypePill.current) return // turned off in Settings
     val c = LocalDibsColors.current
     val (fill, border) = if (mediaType == "tv") c.tv to c.tv else c.movie to c.movieBorder
     Text(
         mediaLabel(mediaType).uppercase(),
         style = MaterialTheme.typography.labelSmall,
-        color = c.badgeInk,
+        color = if (mediaType == "tv") c.badgeInk else c.movieInk,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
@@ -73,17 +79,59 @@ fun TypePill(mediaType: String, modifier: Modifier = Modifier) {
 @Composable
 fun StatusDot(refused: Boolean, modifier: Modifier = Modifier) {
     val c = LocalDibsColors.current
-    HeroIcon(
-        if (refused) R.drawable.hi_exclamation_mini else R.drawable.hi_clock_mini,
-        contentDescription = stringResource(if (refused) R.string.status_refused_by_seerr else R.string.status_queued),
-        tint = if (refused) c.refusedInk else c.queuedInk,
-        modifier = modifier
-            .size(24.dp)
-            .background(if (refused) c.refusedFill else c.queued, CircleShape)
-            .border(1.dp, if (refused) c.refused else c.queuedBorder, CircleShape)
-            .padding(3.dp),
+    if (refused) Dot(R.drawable.hi_exclamation_mini, c.refusedFill, c.refused, c.refusedInk, stringResource(R.string.status_refused_by_seerr), modifier)
+    else Dot(R.drawable.hi_clock_mini, c.queued, c.queuedBorder, c.queuedInk, stringResource(R.string.status_queued), modifier)
+}
+
+/** Seerr's states in one colour set, the same on poster dots and text badges: (fill, border, ink). */
+@Composable
+private fun remoteColors(state: String): Triple<Color, Color, Color> {
+    val c = LocalDibsColors.current
+    return when (state) {
+        "available" -> Triple(c.available, c.available, c.availableInk)
+        "partial" -> Triple(c.partial, c.partial, c.partialInk) // not yellow: that's the phone's queue
+        "declined" -> Triple(c.refusedFill, c.refused, c.refusedInk)
+        else -> Triple(c.requested, c.requested, c.requestedInk) // requested, pending, processing: blue
+    }
+}
+
+/** What Seerr has, as a mini badge on a poster: ✓ there, – partly, ✕ declined, a clock while on its way. */
+@Composable
+fun RemoteDot(state: String, modifier: Modifier = Modifier) {
+    val (fill, border, ink) = remoteColors(state)
+    val icon = when (state) {
+        "available" -> R.drawable.hi_check_mini
+        "partial" -> R.drawable.hi_minus_mini
+        "declined" -> R.drawable.hi_x_mark_mini
+        else -> R.drawable.hi_clock_mini
+    }
+    Dot(icon, fill, border, ink, remoteLabel(state), modifier)
+}
+
+/** What Seerr has, in words, next to a title: the same colours as [RemoteDot]. */
+@Composable
+fun RemoteBadge(state: String, modifier: Modifier = Modifier) {
+    val (fill, border, ink) = remoteColors(state)
+    Text(
+        remoteLabel(state),
+        style = MaterialTheme.typography.labelMedium,
+        color = ink,
+        modifier = modifier.background(fill, CircleShape).border(1.dp, border, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp),
     )
 }
+
+@Composable
+private fun Dot(icon: Int, fill: Color, border: Color, ink: Color, description: String, modifier: Modifier) =
+    HeroIcon(
+        icon,
+        contentDescription = description,
+        tint = ink,
+        modifier = modifier
+            .size(18.dp)
+            .background(fill, CircleShape)
+            .border(1.dp, border, CircleShape)
+            .padding(2.dp),
+    )
 
 /** Seerr's status badge next to a title: rounded pill, solid fill, hairline border. */
 @Composable
@@ -164,9 +212,9 @@ fun SearchPill(value: String, onValueChange: (String) -> Unit, modifier: Modifie
         modifier = modifier,
     )
 
-/** Seerr's title card: just the poster, with the type pill and, when queued, the status dot (red if Seerr refused it). */
+/** Seerr's title card: just the poster, with the type pill and, when queued, the status dot (red if Seerr refused it); when Seerr has it, its state. */
 @Composable
-fun PosterCard(item: TmdbItem, queued: PendingRequest?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PosterCard(item: TmdbItem, queued: PendingRequest?, onClick: () -> Unit, modifier: Modifier = Modifier, remote: RemoteRequest? = null) {
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
@@ -192,8 +240,10 @@ fun PosterCard(item: TmdbItem, queued: PendingRequest?, onClick: () -> Unit, mod
                 modifier = Modifier.fillMaxSize(),
             )
             // The pill keeps clear of the dot's corner, so at large font scales it truncates instead of overlapping.
-            TypePill(item.mediaType, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = if (queued != null) 36.dp else 8.dp))
+            TypePill(item.mediaType, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = if (queued != null || remote != null) 30.dp else 8.dp))
+            // The phone's queue first: a request waiting there is the newer news.
             if (queued != null) StatusDot(refused = queued.lastError != null, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
+            else if (remote != null) RemoteDot(remote.state, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
     }
 }

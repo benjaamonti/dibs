@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.benjaamonti.dibs.R
 import io.github.benjaamonti.dibs.data.PendingRequest
+import io.github.benjaamonti.dibs.data.RemoteRequest
 import io.github.benjaamonti.dibs.data.TmdbItem
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -60,6 +61,7 @@ fun DiscoverScreen(
     gridState: LazyGridState,
     onOpen: (TmdbItem) -> Unit,
     onLoadMore: () -> Unit,
+    remote: List<RemoteRequest> = emptyList(), // what Seerr already has: shown on the posters
 ) {
     // Near the end of the grid: next page. Keyed on the item count too, so a short page right after
     // another still asks for more while the user stays at the bottom.
@@ -119,6 +121,7 @@ fun DiscoverScreen(
                 PosterCard(
                     item = item,
                     queued = pending.find { it.tmdbId == item.id && it.mediaType == item.mediaType },
+                    remote = remote.find { it.tmdbId == item.id && it.mediaType == item.mediaType },
                     onClick = { onOpen(item) },
                 )
             }

@@ -44,6 +44,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.benjaamonti.dibs.R
 import io.github.benjaamonti.dibs.data.AppLanguage
 import io.github.benjaamonti.dibs.data.Onboarding
+import io.github.benjaamonti.dibs.data.SwipeAction
+import io.github.benjaamonti.dibs.data.SwipeActions
+import io.github.benjaamonti.dibs.data.TypePills
 import io.github.benjaamonti.dibs.data.TmdbItem
 import io.github.benjaamonti.dibs.notifications.NotificationHelper
 import kotlinx.coroutines.delay
@@ -57,7 +60,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         NotificationHelper.createNotificationChannel(this)
-        setContent { DibsTheme { App() } }
+        setContent {
+            DibsTheme {
+                // Read before the first frame, like the language: no pill flashing in and out.
+                var showTypePill by remember { mutableStateOf(TypePills.shown(this)) }
+                CompositionLocalProvider(LocalShowTypePill provides showTypePill) {
+                    App(onShowTypePill = { showTypePill = it; TypePills.set(this, it) })
+                }
+            }
+        }
     }
 }
 
@@ -69,9 +80,11 @@ private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int, @D
 }
 
 @Composable
-fun App(vm: MainViewModel = viewModel()) {
+fun App(vm: MainViewModel = viewModel(), onShowTypePill: (Boolean) -> Unit = {}) {
     val results by vm.results.collectAsState()
     val pending by vm.pending.collectAsState()
+    val remote by vm.remote.collectAsState()
+    val episodes by vm.episodes.collectAsState()
     val error by vm.error.collectAsState()
     val loading by vm.loading.collectAsState()
     val settingsDraft by vm.settingsDraft.collectAsState()
@@ -80,6 +93,10 @@ fun App(vm: MainViewModel = viewModel()) {
     val serverStatus by vm.serverStatus.collectAsState()
 
     val context = LocalContext.current
+    var swipeLeft by remember { mutableStateOf(SwipeActions.get(context, left = true)) }
+    var swipeRight by remember { mutableStateOf(SwipeActions.get(context, left = false)) }
+    var askRequest by remember { mutableStateOf(SwipeActions.confirms(context, SwipeAction.DELETE_REQUEST)) }
+    var askFiles by remember { mutableStateOf(SwipeActions.confirms(context, SwipeAction.REMOVE_MEDIA)) }
     val activity = LocalActivity.current
     val resources = LocalResources.current
     var hasNotifPermission by remember {
@@ -146,6 +163,10 @@ fun App(vm: MainViewModel = viewModel()) {
             onBack = { vm.closeDetail() },
             onRetry = { vm.openDetail(open) },
             options = seerrOptions?.forType(open.mediaType),
+            remote = remote.find { it.tmdbId == open.id && it.mediaType == open.mediaType },
+            episodes = episodes,
+            onLoadEpisodes = vm::loadEpisodes,
+            onOpenItem = { vm.openDetail(it) },
             onQueue = { seasons, advanced -> if (queued == null) vm.queue(open, seasons, advanced) else vm.updateRequest(queued, seasons, advanced) }
         )
         return
@@ -202,11 +223,22 @@ fun App(vm: MainViewModel = viewModel()) {
                         gridState = gridState,
                         onOpen = { vm.openDetail(it) },
                         onLoadMore = { vm.loadMore() },
+                        remote = remote,
                     )
                     Tab.PENDING -> PendingScreen(
                         pending = pending,
                         serverStatus = serverStatus,
                         onSendNow = { vm.sendNow() },
+                        remote = remote,
+                        swipeLeft = swipeLeft,
+                        swipeRight = swipeRight,
+                        confirms = { if (it == SwipeAction.REMOVE_MEDIA) askFiles else askRequest },
+                        onDeleteRemote = { r, withMedia ->
+                            vm.deleteRemote(r, withMedia) { ok ->
+                                if (!ok) scope.launch { snackbar.showSnackbar(resources.getString(R.string.delete_failed)) }
+                            }
+                        },
+                        onOpenRemote = { vm.openDetail(TmdbItem(id = it.tmdbId, mediaType = it.mediaType, title = it.title)) },
                         onCancel = { request ->
                             vm.cancelRequest(request)
                             snackbar.currentSnackbarData?.dismiss() // a newer removal takes over the bar
@@ -226,6 +258,20 @@ fun App(vm: MainViewModel = viewModel()) {
                             activity?.recreate() // every text re-reads in the new language; the ViewModel (and the Ajustes draft) survives
                         },
                         serverStatus = serverStatus,
+                        swipeLeft = swipeLeft,
+                        swipeRight = swipeRight,
+                        onSwipeChange = { left, action ->
+                            SwipeActions.set(context, left, action) // applies at once, like the language
+                            if (left) swipeLeft = action else swipeRight = action
+                        },
+                        showTypePill = LocalShowTypePill.current,
+                        onShowTypePill = onShowTypePill,
+                        askRequest = askRequest,
+                        askFiles = askFiles,
+                        onAskChange = { action, ask ->
+                            SwipeActions.setConfirms(context, action, ask)
+                            if (action == SwipeAction.REMOVE_MEDIA) askFiles = ask else askRequest = ask
+                        },
                         onRefreshServer = { vm.checkServerStatus() },
                         hasNotifPermission = hasNotifPermission,
                         // The app's notification settings: still works after the system stops showing the dialog (denied twice)

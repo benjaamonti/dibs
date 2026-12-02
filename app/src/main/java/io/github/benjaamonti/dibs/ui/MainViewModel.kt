@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.benjaamonti.dibs.data.*
 import io.github.benjaamonti.dibs.work.Scheduler
+import io.github.benjaamonti.dibs.work.syncRemote
+import io.github.benjaamonti.dibs.work.deleteRemote as deleteRemoteOnSeerr
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -30,7 +32,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val error = MutableStateFlow<UiText?>(null)
     val loading = MutableStateFlow(false) // a TMDB page is on its way
     val pending = dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val remote = dao.observeRemote().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()) // what Seerr has for the user
     val serverStatus = MutableStateFlow(ServerStatus.CHECKING)
+    val episodes = MutableStateFlow<Map<Int, kotlin.Result<List<Episode>>>>(emptyMap()) // by season number; absent = not asked yet
     val detailItem = MutableStateFlow<TmdbItem?>(null) // open detail screen; here so it survives rotation
     val detail = MutableStateFlow<kotlin.Result<TmdbItem>?>(null) // null = loading
     // Seerr's profiles, folders and tags as last seen online: the Advanced choices work offline from this.
@@ -43,6 +47,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val onNetwork = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             viewModelScope.launch {
+                checkServerStatus() // Seerr may be reachable now (home Wi-Fi): the status and the request list catch up
                 if (searchOffline) retry()
                 if (detail.value?.exceptionOrNull() is IOException) detailItem.value?.let(::openDetail)
             }
@@ -91,6 +96,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     seerrOptions.value = fresh
                     withContext(Dispatchers.IO) { OptionsCache.save(getApplication(), fresh) }
                 }
+                syncRemote(dao, client) // what was requested, and what was deleted, on Seerr
             }
         }
     }
@@ -148,11 +154,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         detailItem.value = item
         detailJob?.cancel() // a slow previous detail must not overwrite this one
         detail.value = null
+        episodes.value = emptyMap()
         val token = config.value?.tmdbToken.orEmpty()
         detailJob = viewModelScope.launch {
             val r = runCatching { TmdbCatalog(token, language = tmdbLanguage()).details(item) }
             ensureActive() // replaced by a newer detail: don't overwrite it
             detail.value = r
+        }
+    }
+
+    /** Deletes a request Seerr has ([withMedia]: also its files, like "Remove from Radarr/Sonarr"). [done] gets whether Seerr did it. */
+    fun deleteRemote(r: RemoteRequest, withMedia: Boolean, done: (Boolean) -> Unit) = viewModelScope.launch {
+        val cfg = config.value
+        val client = cfg?.takeIf { it.seerrUrl.isNotBlank() }?.let { SeerrClient(it.seerrUrl, it.seerrKey) }
+        done(client != null && deleteRemoteOnSeerr(dao, client, r, withMedia))
+    }
+
+    /** A season's episodes, when the user opens it. */
+    fun loadEpisodes(season: Int) {
+        val show = detailItem.value ?: return
+        if (episodes.value[season]?.isSuccess == true) return
+        viewModelScope.launch {
+            val r = runCatching { TmdbCatalog(config.value?.tmdbToken.orEmpty(), language = tmdbLanguage()).episodes(show.id, season) }
+            if (detailItem.value?.id == show.id) episodes.value += (season to r) // the user may have moved to another show meanwhile
         }
     }
 

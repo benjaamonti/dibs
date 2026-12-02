@@ -78,7 +78,7 @@ class TmdbCatalogTest {
         assertEquals(Season(0, "Especiales", 300), got.seasons.first())
         server.takeRequest().requestUrl!!.run {
             assertEquals("/3/tv/1399", encodedPath)
-            assertEquals("credits,keywords", queryParameter("append_to_response"))
+            assertEquals("credits,keywords,watch/providers,external_ids,recommendations,similar,content_ratings", queryParameter("append_to_response"))
         }
     }
 

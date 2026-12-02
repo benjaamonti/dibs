@@ -70,4 +70,17 @@ class MigrationTest {
     private companion object {
         const val DB = "migration-test"
     }
+
+    @Test
+    fun migrate4To5_addsTheRequestsTable_keepsQueuedRows() {
+        helper.createDatabase(DB, 4).use {
+            it.execSQL("INSERT INTO pending (tmdbId, mediaType, title, posterUrl, createdAt) VALUES (603, 'movie', 'Matrix', NULL, 42)")
+        }
+
+        helper.runMigrationsAndValidate(DB, 5, true, AppDb.MIGRATION_4_5).use { db ->
+            db.query("SELECT title FROM pending").use { c -> assertEquals(1, c.count) }
+            db.execSQL("INSERT INTO remote (tmdbId, mediaType, title, posterUrl, state, seasons, year, requestedAt, requestIds, mediaId) VALUES (603, 'movie', 'Matrix', NULL, 'available', NULL, '1999', 0, '4', 8)")
+            db.query("SELECT state FROM remote").use { c -> assertEquals(1, c.count) }
+        }
+    }
 }

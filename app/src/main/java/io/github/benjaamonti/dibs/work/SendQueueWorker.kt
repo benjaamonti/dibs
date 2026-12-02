@@ -19,9 +19,10 @@ class SendQueueWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         if (cfg.seerrUrl.isBlank()) return Result.success()
 
         val net = NetState(onWifi = Scheduler.onWifi(applicationContext), onVpn = Scheduler.onVpn(applicationContext))
-        val result = syncQueue(
-            AppDb.get(applicationContext).dao(), SeerrClient(cfg.seerrUrl, cfg.seerrKey), cfg.wifiOnly, net, attempt = runAttemptCount,
-        )
+        val dao = AppDb.get(applicationContext).dao()
+        val seerr = SeerrClient(cfg.seerrUrl, cfg.seerrKey)
+        val result = syncQueue(dao, seerr, cfg.wifiOnly, net, attempt = runAttemptCount)
+        if (net.onWifi || !cfg.wifiOnly) syncRemote(dao, seerr) // after sending, so what just went shows up
         if (result.sent > 0) {
             NotificationHelper.showSyncSuccessNotification(applicationContext, result.sent)
         }

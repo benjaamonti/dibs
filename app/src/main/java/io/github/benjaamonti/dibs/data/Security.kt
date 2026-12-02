@@ -42,16 +42,13 @@ object CryptoManager {
         return generator.generateKey()
     }
 
+    /** Throws when the keystore fails: an empty result would look like a saved secret and overwrite the real one. */
     fun encrypt(plainText: String): String {
         if (plainText.isEmpty()) return ""
-        return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
-            val combined = cipher.iv + cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-            Base64.encodeToString(combined, Base64.NO_WRAP)
-        } catch (_: Exception) {
-            ""
-        }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+        val combined = cipher.iv + cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(combined, Base64.NO_WRAP)
     }
 
     fun decrypt(cipherText: String): String {

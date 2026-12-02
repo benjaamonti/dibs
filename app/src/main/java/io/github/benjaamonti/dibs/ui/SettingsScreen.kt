@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.benjaamonti.dibs.R
 import io.github.benjaamonti.dibs.data.Config
+import io.github.benjaamonti.dibs.data.SwipeAction
 import io.github.benjaamonti.dibs.data.ServerStatus
 import io.github.benjaamonti.dibs.data.normalizeSeerrUrl
 
@@ -94,6 +95,14 @@ fun SettingsScreen(
     onEnableNotifications: () -> Unit,
     language: String, // "" = follow the system, else "es" / "en"
     onLanguageChange: (String) -> Unit,
+    swipeLeft: SwipeAction = SwipeAction.DELETE_REQUEST,
+    swipeRight: SwipeAction = SwipeAction.NONE,
+    onSwipeChange: (left: Boolean, SwipeAction) -> Unit = { _, _ -> },
+    showTypePill: Boolean = true,
+    onShowTypePill: (Boolean) -> Unit = {},
+    askRequest: Boolean = true,
+    askFiles: Boolean = true,
+    onAskChange: (SwipeAction, ask: Boolean) -> Unit = { _, _ -> },
     onSave: (Config) -> Unit,
 ) {
     if (draft == null) return
@@ -134,27 +143,7 @@ fun SettingsScreen(
                         }
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = wifiOnly, role = Role.Switch, onValueChange = { wifiOnly = it })
-                        .heightIn(min = 56.dp),
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                        Text(stringResource(R.string.wifi_only), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            stringResource(R.string.wifi_only_help),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = wifiOnly,
-                        onCheckedChange = null,
-                        colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary),
-                    )
-                }
+                SwitchRow(stringResource(R.string.wifi_only), stringResource(R.string.wifi_only_help), wifiOnly) { wifiOnly = it }
             }
 
             PrimaryButton(
@@ -167,15 +156,60 @@ fun SettingsScreen(
             // Outside the form: it applies at once, it doesn't wait for "Guardar".
             Group(stringResource(R.string.language)) { LanguagePicker(language, onLanguageChange) }
 
+            Group(stringResource(R.string.display)) {
+                SwitchRow(stringResource(R.string.show_type_pill), stringResource(R.string.show_type_pill_help), showTypePill, onShowTypePill)
+            }
+
+            // Also outside the form, applied at once.
+            Group(stringResource(R.string.swipe_actions)) {
+                Text(stringResource(R.string.swipe_actions_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val actions = listOf(
+                    SwipeAction.NONE to stringResource(R.string.swipe_none),
+                    SwipeAction.DELETE_REQUEST to stringResource(R.string.delete_request),
+                    SwipeAction.REMOVE_MEDIA to stringResource(R.string.swipe_remove_media),
+                )
+                Text(stringResource(R.string.swipe_left), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 8.dp))
+                ChoicePicker(actions, swipeLeft) { onSwipeChange(true, it) }
+                Text(stringResource(R.string.swipe_right), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 8.dp))
+                ChoicePicker(actions, swipeRight) { onSwipeChange(false, it) }
+                SwitchRow(stringResource(R.string.ask_delete_request), null, askRequest) { onAskChange(SwipeAction.DELETE_REQUEST, it) }
+                SwitchRow(stringResource(R.string.ask_delete_files), stringResource(R.string.ask_delete_files_help), askFiles) { onAskChange(SwipeAction.REMOVE_MEDIA, it) }
+            }
+
             Credits()
         }
     }
 }
 
+/** A setting that is on or off: the whole row toggles it. */
+@Composable
+private fun SwitchRow(title: String, help: String?, checked: Boolean, onChange: (Boolean) -> Unit) =
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 56.dp),
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary),
+        )
+    }
+
 /** System, Español, English: each language named in itself, the system option in the current one. */
 @Composable
-private fun LanguagePicker(selected: String, onSelect: (String) -> Unit) {
-    val options = listOf("" to stringResource(R.string.language_system), "es" to "Español", "en" to "English")
+private fun LanguagePicker(selected: String, onSelect: (String) -> Unit) =
+    ChoicePicker(listOf("" to stringResource(R.string.language_system), "es" to "Español", "en" to "English"), selected, onSelect)
+
+/** One choice of a few, as segmented buttons. */
+@Composable
+private fun <T> ChoicePicker(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     val c = LocalDibsColors.current
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { i, (tag, name) ->

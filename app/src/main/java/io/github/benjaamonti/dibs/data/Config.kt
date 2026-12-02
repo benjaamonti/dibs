@@ -43,12 +43,13 @@ suspend fun Context.loadConfig(): Config = store.data.first().let {
 }
 
 suspend fun Context.saveConfig(c: Config) {
-    val encryptedKey = CryptoManager.encrypt(c.seerrKey.trim())
-    val encryptedTmdb = CryptoManager.encrypt(c.tmdbToken.trim())
+    // A keystore failure keeps the secret already saved instead of replacing it with nothing.
+    val encryptedKey = runCatching { CryptoManager.encrypt(c.seerrKey.trim()) }.getOrNull()
+    val encryptedTmdb = runCatching { CryptoManager.encrypt(c.tmdbToken.trim()) }.getOrNull()
     store.edit {
         it[K_URL] = c.seerrUrl.trim()
-        it[K_KEY] = encryptedKey
-        it[K_TMDB] = encryptedTmdb
+        encryptedKey?.let { k -> it[K_KEY] = k }
+        encryptedTmdb?.let { k -> it[K_TMDB] = k }
         it[K_WIFI] = c.wifiOnly
     }
 }

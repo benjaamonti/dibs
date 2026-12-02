@@ -2,6 +2,7 @@ package io.github.benjaamonti.dibs.work
 
 import io.github.benjaamonti.dibs.data.PendingDao
 import io.github.benjaamonti.dibs.data.PendingRequest
+import io.github.benjaamonti.dibs.data.RemoteRequest
 import io.github.benjaamonti.dibs.data.SeerrClient
 import io.github.benjaamonti.dibs.data.ServiceTag
 import io.github.benjaamonti.dibs.data.RootFolder
@@ -35,6 +36,12 @@ private class FakeQueue(vararg items: PendingRequest) : PendingDao {
         rows.computeIfPresent(id) { _, r -> r.copy(seasons = seasons, profileId = profileId, rootFolder = rootFolder, tags = tags, lastError = null) }
     }
     override suspend fun setLastError(id: Long, reason: String?) { rows.computeIfPresent(id) { _, r -> r.copy(lastError = reason) } }
+    var remote = listOf<RemoteRequest>()
+    override fun observeRemote(): Flow<List<RemoteRequest>> = TODO("not used by syncRemote")
+    override suspend fun getRemote() = remote
+    override suspend fun clearRemote() { remote = emptyList() }
+    override suspend fun deleteRemote(mediaType: String, tmdbId: Int) { remote = remote.filterNot { it.mediaType == mediaType && it.tmdbId == tmdbId } }
+    override suspend fun insertRemote(rows: List<RemoteRequest>) { remote = rows }
 }
 
 /** syncQueue through its interface: an in-memory queue and a fake Seerr. */
@@ -53,6 +60,92 @@ class QueueSyncTest {
     private fun respond(code: Int, body: String = "") = server.enqueue(MockResponse().setResponseCode(code).setBody(body))
     private val seerrStatus = javaClass.getResource("/fixtures/seerr-status.json")!!.readText() // real: Seerr 3.5.2
     private fun respondSeerrStatus() = respond(200, seerrStatus)
+
+    @Test fun `remote requests - Seerr's list replaces the local copy, a title already known isn't fetched again`() = runBlocking {
+        val queue = FakeQueue()
+        val old = RemoteRequest(1, "movie", "Gone", null, "approved") // deleted on Seerr since
+        val kept = RemoteRequest(603, "movie", "Matrix", "p.jpg", "approved", year = "1999")
+        queue.remote = listOf(old, kept)
+        respondSeerrStatus()
+        respond(200, """{"id": 7}""")
+        respond(200, """{"results": [
+            {"status": 2, "createdAt": "2026-11-29T10:00:00.000Z", "updatedAt": "2026-11-29T10:00:00.000Z", "media": {"tmdbId": 603, "mediaType": "movie", "status": 5}},
+            {"status": 1, "media": {"tmdbId": 1399, "mediaType": "tv", "status": 3}, "seasons": [{"seasonNumber": 2}]},
+            {"status": 2, "media": {"tmdbId": 1399, "mediaType": "tv", "status": 3}, "seasons": [{"seasonNumber": 1}]}]}""")
+        respond(200, """{"name": "GoT", "firstAirDate": "2011-04-17", "posterPath": "/g.jpg"}""")
+
+        syncRemote(queue, seerr())
+
+        assertEquals(listOf("Matrix" to "available", "GoT" to "pending"), queue.remote.map { it.title to it.state })
+        assertEquals("1,2", queue.remote[1].seasons)
+        assertEquals("2011", queue.remote[1].year)
+        assertEquals(4, server.requestCount) // status, me, requests, GoT's title: Matrix's was kept
+    }
+
+    @Test fun `deleting - a request goes by its ids, a media removes the files then the media`() = runBlocking {
+        val r = RemoteRequest(1399, "tv", "GoT", null, "approved", requestIds = "5,9", mediaId = 77)
+        respondSeerrStatus(); respond(204); respond(204)
+        assertEquals(true, seerr().deleteRequests(r))
+        respondSeerrStatus(); respond(204); respond(200)
+        assertEquals(true, seerr().deleteMedia(r))
+        assertEquals(listOf("GET /api/v1/status", "DELETE /api/v1/request/5", "DELETE /api/v1/request/9", "GET /api/v1/status", "DELETE /api/v1/media/77/file", "DELETE /api/v1/media/77"),
+            List(6) { server.takeRequest().let { "${it.method} ${it.path}" } })
+        respondSeerrStatus(); respond(500)
+        assertEquals(false, seerr().deleteRequests(r)) // Seerr refused: nothing is dropped locally
+    }
+
+    @Test fun `remote requests - a title that times out is left out, the rest of the list stays`() = runBlocking {
+        val queue = FakeQueue()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = when (request.path) {
+                "/api/v1/status" -> MockResponse().setBody(seerrStatus)
+                "/api/v1/auth/me" -> MockResponse().setBody("""{"id": 7}""")
+                "/api/v1/movie/10" -> MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START) // this title's fetch dies
+                "/api/v1/movie/20" -> MockResponse().setBody("""{"title": "Second"}""")
+                else -> MockResponse().setBody("""{"results": [
+                    {"id": 1, "status": 2, "media": {"id": 1, "tmdbId": 10, "mediaType": "movie", "status": 2}},
+                    {"id": 2, "status": 2, "media": {"id": 2, "tmdbId": 20, "mediaType": "movie", "status": 2}}]}""")
+            }
+        }
+
+        syncRemote(queue, seerr())
+
+        assertEquals(listOf("Second"), queue.remote.map { it.title }) // the first comes back on the next pass
+    }
+
+    @Test fun `deleting - the row goes only when Seerr did it`() = runBlocking {
+        val r = RemoteRequest(603, "movie", "Matrix", null, "approved", requestIds = "4", mediaId = 8)
+        val queue = FakeQueue().apply { remote = listOf(r) }
+        respondSeerrStatus(); respond(500)
+        assertEquals(false, deleteRemote(queue, seerr(), r, withMedia = false))
+        assertEquals(listOf(r), queue.remote) // still on Seerr: still shown
+
+        respondSeerrStatus(); respond(204)
+        assertEquals(true, deleteRemote(queue, seerr(), r, withMedia = false))
+        assertEquals(emptyList<RemoteRequest>(), queue.remote)
+    }
+
+    @Test fun `deleting - no request ids is not a success`() = runBlocking {
+        respondSeerrStatus()
+        assertEquals(false, seerr().deleteRequests(RemoteRequest(1, "movie", "X", null, "approved")))
+    }
+
+    @Test fun `remote requests - the user comes from the key check, asked once`() = runBlocking {
+        val queue = FakeQueue()
+        val client = seerr()
+        respondSeerrStatus(); respond(200, """{"id": 7}""")
+        respond(200, """{"results": []}""")
+        client.status()
+        syncRemote(queue, client)
+        assertEquals(listOf("GET /api/v1/status", "GET /api/v1/auth/me", "GET /api/v1/request?requestedBy=7&skip=0&take=100"),
+            List(3) { server.takeRequest().let { "${it.method} ${it.path}" } })
+    }
+
+    @Test fun `remote requests - Seerr unreachable keeps what is there`() = runBlocking {
+        val queue = FakeQueue().apply { remote = listOf(RemoteRequest(603, "movie", "Matrix", null, "approved")) }
+        syncRemote(queue, deadSeerr())
+        assertEquals(1, queue.remote.size)
+    }
 
     @Test fun `sends, removes what Seerr took, keeps the refused with its reason`() = runBlocking {
         val queue = FakeQueue(movie, tvSome, tvAll)

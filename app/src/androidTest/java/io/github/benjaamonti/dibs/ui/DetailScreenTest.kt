@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.benjaamonti.dibs.data.PendingRequest
 import io.github.benjaamonti.dibs.data.Season
@@ -68,7 +69,7 @@ class DetailScreenTest {
     @Test
     fun unselectingOneSeason_sendsTheRest() {
         open()
-        season(2).performClick()
+        season(2).performScrollTo().performClick()
         all.assertIsOff()
         button(s(R.string.request)).performClick()
         assertEquals(listOf<String?>("0,1,3"), queuedWith)
@@ -77,7 +78,7 @@ class DetailScreenTest {
     @Test
     fun unselectingSpecials_sendsOnlyRegularSeasons() {
         open()
-        specials.performClick()
+        specials.performScrollTo().performClick()
         button(s(R.string.request)).performClick()
         assertEquals(listOf<String?>("1,2,3"), queuedWith)
     }
@@ -85,8 +86,8 @@ class DetailScreenTest {
     @Test
     fun reselectingEverySeason_meansAll() {
         open()
-        season(2).performClick()
-        season(2).performClick()
+        season(2).performScrollTo().performClick()
+        season(2).performScrollTo().performClick()
         all.assertIsOn()
         button(s(R.string.request)).performClick()
         assertEquals(listOf<String?>(null), queuedWith)
@@ -95,10 +96,10 @@ class DetailScreenTest {
     @Test
     fun noSeasonSelected_cannotQueue() {
         open()
-        all.performClick()
+        all.performScrollTo().performClick()
         season(1).assertIsOff()
         button(s(R.string.request)).assertIsNotEnabled()
-        season(3).performClick()
+        season(3).performScrollTo().performClick()
         button(s(R.string.request)).assertIsEnabled().performClick()
         assertEquals(listOf<String?>("3"), queuedWith)
     }
@@ -111,7 +112,7 @@ class DetailScreenTest {
         season(2).assertIsOff()
         button(s(R.string.already_queued)).assertIsNotEnabled()
 
-        season(3).performClick()
+        season(3).performScrollTo().performClick()
         button(s(R.string.update_seasons)).assertIsEnabled().performClick()
         assertEquals(listOf<String?>("1"), queuedWith)
     }
@@ -119,9 +120,9 @@ class DetailScreenTest {
     @Test
     fun queuedShow_backToItsSeasons_isNotAChange() {
         open(queued = queuedAs(show, null))
-        season(2).performClick()
+        season(2).performScrollTo().performClick()
         button(s(R.string.update_seasons)).assertIsEnabled()
-        season(2).performClick()
+        season(2).performScrollTo().performClick()
         button(s(R.string.already_queued)).assertIsNotEnabled()
     }
 
@@ -138,7 +139,7 @@ class DetailScreenTest {
         restoration.setContent {
             MaterialTheme { DetailScreen(show, Result.success(show), null, onBack = {}, onRetry = {}, options = null, onQueue = { _, _ -> }) }
         }
-        season(2).performClick()
+        season(2).performScrollTo().performClick()
         restoration.emulateSavedInstanceStateRestore()
         season(2).assertIsOff()
         season(1).assertIsOn()

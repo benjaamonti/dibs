@@ -26,6 +26,7 @@ import io.github.benjaamonti.dibs.R
 object Mocha {
     val Red = Color(0xFFF38BA8)
     val Yellow = Color(0xFFF9E2AF)
+    val Peach = Color(0xFFFAB387)
     val Green = Color(0xFFA6E3A1)
     val Blue = Color(0xFF89B4FA)
     val Lavender = Color(0xFFB4BEFE)
@@ -43,6 +44,7 @@ object Mocha {
 object Latte {
     val Red = Color(0xFFD20F39)
     val Yellow = Color(0xFFDF8E1D)
+    val Peach = Color(0xFFFE640B)
     val Green = Color(0xFF40A02B)
     val Blue = Color(0xFF1E66F5)
     val Lavender = Color(0xFF7287FD)
@@ -80,8 +82,16 @@ data class DibsColors(
     val navEdge: Color, // hairline between the bar and the content
     val movie: Color,
     val movieBorder: Color,
+    val movieInk: Color,
     val tv: Color,
-    val badgeInk: Color, // type pill text
+    val badgeInk: Color, // series pill text
+    // Seerr's states, on poster dots and badges. Yellow is not among them: it means "waiting on this phone".
+    val requested: Color, // requested / pending / processing: blue
+    val requestedInk: Color,
+    val available: Color, // green
+    val availableInk: Color,
+    val partial: Color, // peach
+    val partialInk: Color,
     val queued: Color,
     val queuedBorder: Color,
     val queuedInk: Color, // dark: no yellow reads under white
@@ -102,10 +112,17 @@ private val DarkDibs = DibsColors(
     buttonBorder = Mocha.Lavender,
     navBar = Mocha.Crust, // the darkest Mocha step, in place of the earlier navy
     navEdge = Mocha.Surface0,
-    movie = Mocha.Blue,
-    movieBorder = Mocha.Blue,
+    movie = Mocha.Text, // a neutral label beside the mauve SERIES: colour stays for status (user's pick, 2026-12-01)
+    movieBorder = Mocha.Text,
+    movieInk = Mocha.Crust, // 13:1
     tv = Mocha.Mauve,
     badgeInk = Mocha.Crust,
+    requested = Mocha.Blue,
+    requestedInk = Mocha.Crust,
+    available = Mocha.Green,
+    availableInk = Mocha.Crust,
+    partial = Mocha.Peach,
+    partialInk = Mocha.Crust,
     queued = Mocha.Yellow,
     queuedBorder = Mocha.Yellow,
     queuedInk = Mocha.Crust,
@@ -126,10 +143,17 @@ private val LightDibs = DibsColors(
     buttonBorder = Latte.Lavender,
     navBar = Latte.Base,
     navEdge = Latte.Surface0,
-    movie = Latte.Blue,
-    movieBorder = Latte.Blue,
+    movie = Latte.Text,
+    movieBorder = Latte.Text,
+    movieInk = Color.White, // 8:1
     tv = Latte.Mauve,
-    badgeInk = Color.White, // Base on Blue is 4.3:1, white 4.9:1
+    badgeInk = Color.White, // white on Mauve 5:1
+    requested = Latte.Blue,
+    requestedInk = Color.White, // Base on Blue is 4.3:1, white 4.9:1
+    available = Latte.Green,
+    availableInk = Mocha.Crust, // white on Latte's green is 3.2:1, Crust 5.6:1
+    partial = Latte.Peach,
+    partialInk = Mocha.Crust, // white on Latte's peach is 3:1, Crust 6.3:1
     queued = Latte.Yellow,
     queuedBorder = Latte.Yellow,
     queuedInk = Mocha.Crust, // Latte's Text on Yellow is 3:1

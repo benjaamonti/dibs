@@ -30,6 +30,21 @@ data class Advanced(val profileId: Int? = null, val rootFolder: String? = null, 
     val isDefault get() = this == Advanced()
 }
 
+/** A request Seerr has for this user: kept here to show what's already asked, and dropped when Seerr drops it. */
+@Entity(tableName = "remote", primaryKeys = ["mediaType", "tmdbId"])
+data class RemoteRequest(
+    val tmdbId: Int,
+    val mediaType: String,
+    val title: String,
+    val posterUrl: String?,
+    val state: String, // "pending" | "approved" | "processing" | "partial" | "available" | "declined"
+    val seasons: String? = null, // tv: comma-separated numbers
+    val year: String = "",
+    val requestedAt: Long = 0, // ms, as Seerr dates it
+    val requestIds: String = "", // Seerr's ids of the request(s), comma-separated: what "delete request" needs
+    val mediaId: Int = 0, // Seerr's id of the media: what "remove from Radarr/Sonarr" needs
+)
+
 @Dao
 interface PendingDao {
     @Query("SELECT * FROM pending ORDER BY createdAt") fun observeAll(): Flow<List<PendingRequest>>
@@ -40,10 +55,17 @@ interface PendingDao {
     // A different request: the old refusal no longer applies.
     @Query("UPDATE pending SET seasons = :seasons, profileId = :profileId, rootFolder = :rootFolder, tags = :tags, lastError = NULL WHERE id = :id")
     suspend fun update(id: Long, seasons: String?, profileId: Int?, rootFolder: String?, tags: String?)
+    @Query("SELECT * FROM remote ORDER BY requestedAt DESC") fun observeRemote(): Flow<List<RemoteRequest>>
+    @Query("SELECT * FROM remote") suspend fun getRemote(): List<RemoteRequest>
+    @Query("DELETE FROM remote") suspend fun clearRemote()
+    @Query("DELETE FROM remote WHERE mediaType = :mediaType AND tmdbId = :tmdbId") suspend fun deleteRemote(mediaType: String, tmdbId: Int)
+    @Insert suspend fun insertRemote(rows: List<RemoteRequest>)
+    /** Exactly Seerr's list: what it no longer has goes too. */
+    @Transaction suspend fun replaceRemote(rows: List<RemoteRequest>) { clearRemote(); insertRemote(rows) }
     @Query("UPDATE pending SET lastError = :reason WHERE id = :id") suspend fun setLastError(id: Long, reason: String?)
 }
 
-@Database(entities = [PendingRequest::class], version = 4, exportSchema = true)
+@Database(entities = [PendingRequest::class, RemoteRequest::class], version = 5, exportSchema = true)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): PendingDao
 
@@ -66,9 +88,15 @@ abstract class AppDb : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `remote` (`tmdbId` INTEGER NOT NULL, `mediaType` TEXT NOT NULL, `title` TEXT NOT NULL, `posterUrl` TEXT, `state` TEXT NOT NULL, `seasons` TEXT, `year` TEXT NOT NULL, `requestedAt` INTEGER NOT NULL, `requestIds` TEXT NOT NULL, `mediaId` INTEGER NOT NULL, PRIMARY KEY(`mediaType`, `tmdbId`))"
+            )
+        }
+
         fun get(ctx: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "app.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build().also { instance = it }
         }
     }
