@@ -146,16 +146,67 @@ class SeerrClient(url: String, private val key: String) {
         false
     }
 
-    private suspend fun titled(r: RemoteRequest): RemoteRequest? = try {
-        val m = api.media(key, r.mediaType, r.tmdbId)
-        val title = (m["title"] ?: m["name"])?.jsonPrimitive?.contentOrNull ?: return null
+    private suspend fun titled(r: RemoteRequest) =
+        mediaInfo(r.mediaType, r.tmdbId)?.let { (title, year, poster) -> r.copy(title = title, year = year, posterUrl = poster?.let { "https://image.tmdb.org/t/p/w342$it" }) }
+
+    /** A title's (name, year, poster path) as Seerr knows it. null: left out, tried again next time. */
+    private suspend fun mediaInfo(type: String, id: Int): Triple<String, String, String?>? = try {
+        val m = api.media(key, type, id)
+        val title = (m["title"] ?: m["name"])?.jsonPrimitive?.contentOrNull
         val year = (m["releaseDate"] ?: m["firstAirDate"])?.jsonPrimitive?.contentOrNull?.take(4).orEmpty()
-        r.copy(title = title, year = year, posterUrl = m["posterPath"]?.jsonPrimitive?.contentOrNull?.let { "https://image.tmdb.org/t/p/w342$it" })
+        title?.let { Triple(it, year, m["posterPath"]?.jsonPrimitive?.contentOrNull) }
     } catch (_: HttpException) {
         null
     } catch (_: IOException) {
         null // one slow or broken title must not sink the whole list: it is left out and tried again next time
     } catch (_: SerializationException) {
+        null
+    }
+
+    /**
+     * The user's Seerr watchlist as it is now; null when Seerr can't be asked, so the caller keeps what it has.
+     * Titles of [known] items aren't fetched again.
+     */
+    suspend fun watchlist(known: Map<Pair<String, Int>, WatchlistItem>): List<WatchlistItem>? = try {
+        if (!verified) verified = isSeerr()
+        if (!verified) null else {
+            val rows = mutableListOf<JsonObject>()
+            var page = 1
+            do {
+                val r = api.watchlist(key, page)
+                rows += r["results"]?.jsonArray.orEmpty().map { it.jsonObject }
+                val pages = r["totalPages"]?.jsonPrimitive?.intOrNull ?: 1
+            } while (page++ < minOf(pages, MAX_REQUESTS / PAGE))
+            var asked = 0
+            rows.mapNotNull { w ->
+                val type = w["mediaType"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val id = w["tmdbId"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+                known[type to id]?.copy(pending = null)
+                    ?: if (asked++ < MAX_NEW_TITLES) mediaInfo(type, id)?.let { (title, year, poster) ->
+                        WatchlistItem(id, type, title, poster, year, addedAt = millis(w["createdAt"]))
+                    } else null
+            }.distinctBy { it.mediaType to it.tmdbId }
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: HttpException) {
+        null
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    /** Sends one change made on the phone. true: Seerr has it so; false: refused (tried again later); null: unreachable. */
+    suspend fun sendWatch(w: WatchlistItem): Boolean? = try {
+        if (!verified) verified = isSeerr()
+        when {
+            !verified -> null
+            w.pending == "remove" -> api.unwatch(key, w.tmdbId, w.mediaType).code().let { it in 200..299 || it == 404 } // 404: already gone
+            else -> api.watch(key, buildJsonObject { put("tmdbId", w.tmdbId); put("mediaType", w.mediaType); put("title", w.title) })
+                .code().let { it in 200..299 || it == 409 } // 409: already there
+        }
+    } catch (_: IOException) {
         null
     }
 
@@ -213,6 +264,15 @@ internal interface SeerrApi {
 
     @DELETE("api/v1/media/{id}")
     suspend fun deleteMedia(@Header("X-Api-Key") key: String, @Path("id") id: Int): Response<Unit>
+
+    @GET("api/v1/discover/watchlist")
+    suspend fun watchlist(@Header("X-Api-Key") key: String, @Query("page") page: Int): JsonObject
+
+    @POST("api/v1/watchlist")
+    suspend fun watch(@Header("X-Api-Key") key: String, @Body body: JsonObject): Response<Unit>
+
+    @DELETE("api/v1/watchlist/{tmdbId}")
+    suspend fun unwatch(@Header("X-Api-Key") key: String, @Path("tmdbId") tmdbId: Int, @Query("mediaType") mediaType: String): Response<Unit>
 
     @POST("api/v1/request")
     suspend fun request(@Header("X-Api-Key") key: String, @Body body: JsonObject): Response<Unit>

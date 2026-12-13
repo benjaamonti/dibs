@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
 /** The three destinations; Heroicons outline when idle, solid when selected, as in Seerr. */
 private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int, @DrawableRes val selectedIcon: Int) {
     DISCOVER(R.string.tab_discover, R.drawable.hi_sparkles_outline, R.drawable.hi_sparkles_solid),
+    WATCHLIST(R.string.tab_watchlist, R.drawable.hi_star_outline, R.drawable.hi_star_solid),
     PENDING(R.string.tab_pending, R.drawable.hi_clock_outline, R.drawable.hi_clock_solid),
     SETTINGS(R.string.tab_settings, R.drawable.hi_cog_outline, R.drawable.hi_cog_solid),
 }
@@ -84,6 +85,7 @@ fun App(vm: MainViewModel = viewModel(), onShowTypePill: (Boolean) -> Unit = {})
     val results by vm.results.collectAsState()
     val pending by vm.pending.collectAsState()
     val remote by vm.remote.collectAsState()
+    val watchlist by vm.watchlist.collectAsState()
     val episodes by vm.episodes.collectAsState()
     val error by vm.error.collectAsState()
     val loading by vm.loading.collectAsState()
@@ -167,6 +169,8 @@ fun App(vm: MainViewModel = viewModel(), onShowTypePill: (Boolean) -> Unit = {})
             episodes = episodes,
             onLoadEpisodes = vm::loadEpisodes,
             onOpenItem = { vm.openDetail(it) },
+            watchlisted = watchlist.any { it.tmdbId == open.id && it.mediaType == open.mediaType && it.shown },
+            onWatchlist = { on -> vm.setWatchlisted(detail?.getOrNull() ?: open, on) }, // the details carry the poster
             onQueue = { seasons, advanced -> if (queued == null) vm.queue(open, seasons, advanced) else vm.updateRequest(queued, seasons, advanced) }
         )
         return
@@ -224,6 +228,12 @@ fun App(vm: MainViewModel = viewModel(), onShowTypePill: (Boolean) -> Unit = {})
                         onOpen = { vm.openDetail(it) },
                         onLoadMore = { vm.loadMore() },
                         remote = remote,
+                    )
+                    Tab.WATCHLIST -> WatchlistScreen(
+                        rows = watchlist,
+                        pending = pending,
+                        remote = remote,
+                        onOpen = { vm.openDetail(it) },
                     )
                     Tab.PENDING -> PendingScreen(
                         pending = pending,

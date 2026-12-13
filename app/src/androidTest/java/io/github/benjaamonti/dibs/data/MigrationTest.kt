@@ -83,4 +83,16 @@ class MigrationTest {
             db.query("SELECT state FROM remote").use { c -> assertEquals(1, c.count) }
         }
     }
+
+    @Test
+    fun migrate5To6_addsTheWatchlistTable() {
+        helper.createDatabase(DB, 5).use {
+            it.execSQL("INSERT INTO pending (tmdbId, mediaType, title, posterUrl, createdAt) VALUES (603, 'movie', 'Matrix', NULL, 42)")
+        }
+        helper.runMigrationsAndValidate(DB, 6, true, AppDb.MIGRATION_5_6).use { db ->
+            db.query("SELECT title FROM pending").use { c -> assertEquals(1, c.count) }
+            db.execSQL("INSERT INTO watchlist (tmdbId, mediaType, title, posterPath, year, pending, addedAt) VALUES (603, 'movie', 'Matrix', NULL, '1999', 'add', 0)")
+            db.query("SELECT pending FROM watchlist").use { c -> assertEquals(1, c.count) }
+        }
+    }
 }

@@ -7,6 +7,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.benjaamonti.dibs.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.benjaamonti.dibs.data.*
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -166,6 +169,32 @@ class RichDetailTest {
             MaterialTheme { androidx.compose.runtime.CompositionLocalProvider(LocalShowTypePill provides false) { PosterCard(item, queued = null, onClick = {}) } }
         }
         compose.onNodeWithText(s(R.string.media_movie).uppercase()).assertDoesNotExist()
+    }
+
+    @Test fun detail_starTogglesTheWatchlist() {
+        val toggled = mutableListOf<Boolean>()
+        var on by mutableStateOf(false)
+        compose.setContent { MaterialTheme { DetailScreen(movie, Result.success(movie), null, {}, {}, null, { _, _ -> }, watchlisted = on, onWatchlist = { toggled += it; on = it }) } }
+        compose.onNodeWithContentDescription(s(R.string.watchlist_star)).assertIsOff().performClick().assertIsOn().performClick()
+        assertEquals(listOf(true, false), toggled)
+    }
+
+    @Test fun watchlist_showsTitlesAndWhatWaits() {
+        val rows = listOf(
+            WatchlistItem(1, "movie", "Waiting One", null, pending = "add"),
+            WatchlistItem(2, "tv", "Synced Show", null),
+            WatchlistItem(3, "movie", "Leaving One", null, pending = "remove"),
+        )
+        compose.setContent { MaterialTheme { WatchlistScreen(rows, emptyList(), emptyList(), onOpen = {}) } }
+        compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(R.plurals.watchlist_waiting, 2, 2)).assertExists()
+        compose.onNodeWithText("Leaving One").assertDoesNotExist() // its removal waits: counted, not shown
+        compose.onNodeWithText("Waiting One").assertExists() // no poster: the title stands in
+        compose.onNodeWithText("Synced Show").assertExists()
+    }
+
+    @Test fun watchlist_empty() {
+        compose.setContent { MaterialTheme { WatchlistScreen(emptyList(), emptyList(), emptyList(), onOpen = {}) } }
+        compose.onNodeWithText(s(R.string.watchlist_empty)).assertExists()
     }
 
     @Test fun pending_seerrOffline_noSwipe() {

@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.benjaamonti.dibs.data.PendingDao
 import io.github.benjaamonti.dibs.data.PendingRequest
 import io.github.benjaamonti.dibs.data.RemoteRequest
+import io.github.benjaamonti.dibs.data.TmdbItem
+import io.github.benjaamonti.dibs.data.WatchlistItem
 import io.github.benjaamonti.dibs.data.SeerrClient
 import io.github.benjaamonti.dibs.data.SendResult
 import io.github.benjaamonti.dibs.data.SeerrOptions
@@ -96,7 +98,8 @@ suspend fun syncQueue(
             }
         }
     }
-    if (queue.getAll().isEmpty()) return@withLock SyncResult(sent, emptyList(), newlyRefused, retrySoon = false, adjusted)
+    // Watchlist changes made offline wait for the same wake-ups (syncWatchlist runs right after).
+    if (queue.getAll().isEmpty() && queue.getWatchlist().none { it.pending != null }) return@withLock SyncResult(sent, emptyList(), newlyRefused, retrySoon = false, adjusted)
 
     val waitFor = buildList {
         if (!net.onWifi) add(WakeUp.WIFI)
@@ -121,3 +124,32 @@ suspend fun syncRemote(dao: PendingDao, seerr: SeerrClient) = remoteLock.withLoc
     val known = dao.getRemote().associateBy { it.mediaType to it.tmdbId }
     seerr.requests(known)?.let { dao.replaceRemote(it) }
 }
+
+/**
+ * The star on a title: on the phone at once, on Seerr at the next sync. Undoing a change that hasn't left yet just
+ * drops it.
+ */
+suspend fun setWatchlisted(dao: PendingDao, item: TmdbItem, on: Boolean) = watchLock.withLock {
+    val row = dao.getWatchlist().find { it.mediaType == item.mediaType && it.tmdbId == item.id }
+    when {
+        on && row == null -> dao.putWatch(WatchlistItem(item.id, item.mediaType, item.displayTitle, item.posterPath, item.year, pending = "add"))
+        on && row?.pending == "remove" -> dao.putWatch(row.copy(pending = null))
+        !on && row?.pending == "add" -> dao.deleteWatch(row.mediaType, row.tmdbId)
+        !on && row != null && row.pending == null -> dao.putWatch(row.copy(pending = "remove"))
+    }
+}
+
+/** Sends the phone's watchlist changes, then takes Seerr's list. Seerr can't be asked: everything waits. */
+suspend fun syncWatchlist(dao: PendingDao, seerr: SeerrClient) = watchLock.withLock {
+    for (w in dao.getWatchlist().filter { it.pending != null }) {
+        when (seerr.sendWatch(w)) {
+            null -> return@withLock // unreachable: the rest waits too
+            true -> if (w.pending == "remove") dao.watchRemoved(w.mediaType, w.tmdbId) else dao.watchAdded(w.mediaType, w.tmdbId)
+            false -> Unit // refused: stays pending, tried again next time
+        }
+    }
+    val known = dao.getWatchlist().associateBy { it.mediaType to it.tmdbId }
+    seerr.watchlist(known)?.let { dao.replaceSyncedWatchlist(it) }
+}
+
+private val watchLock = Mutex()

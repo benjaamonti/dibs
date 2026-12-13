@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.benjaamonti.dibs.data.*
 import io.github.benjaamonti.dibs.work.Scheduler
 import io.github.benjaamonti.dibs.work.syncRemote
+import io.github.benjaamonti.dibs.work.syncWatchlist
+import io.github.benjaamonti.dibs.work.setWatchlisted
 import io.github.benjaamonti.dibs.work.deleteRemote as deleteRemoteOnSeerr
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -33,6 +35,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val loading = MutableStateFlow(false) // a TMDB page is on its way
     val pending = dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val remote = dao.observeRemote().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()) // what Seerr has for the user
+    val watchlist = dao.observeWatchlist().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val serverStatus = MutableStateFlow(ServerStatus.CHECKING)
     val episodes = MutableStateFlow<Map<Int, kotlin.Result<List<Episode>>>>(emptyMap()) // by season number; absent = not asked yet
     val detailItem = MutableStateFlow<TmdbItem?>(null) // open detail screen; here so it survives rotation
@@ -97,6 +100,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.IO) { OptionsCache.save(getApplication(), fresh) }
                 }
                 syncRemote(dao, client) // what was requested, and what was deleted, on Seerr
+                syncWatchlist(dao, client)
             }
         }
     }
@@ -168,6 +172,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cfg = config.value
         val client = cfg?.takeIf { it.seerrUrl.isNotBlank() }?.let { SeerrClient(it.seerrUrl, it.seerrKey) }
         done(client != null && deleteRemoteOnSeerr(dao, client, r, withMedia))
+    }
+
+    /** The star: saved on the phone now, sent to Seerr as soon as it answers. */
+    fun setWatchlisted(item: TmdbItem, on: Boolean) = viewModelScope.launch {
+        setWatchlisted(dao, item, on)
+        Scheduler.runNow(getApplication())
     }
 
     /** A season's episodes, when the user opens it. */

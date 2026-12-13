@@ -186,4 +186,15 @@
     <string name="display">Display</string>
     <string name="show_type_pill">Show MOVIE / SERIES label</string>
     <string name="show_type_pill_help">On posters, request cards and the title page.</string>
+    <string name="tab_watchlist">Watchlist</string>
+    <string name="watchlist_star">Watchlist</string>
+    <string name="watchlist_empty">Nothing here yet. Tap the star on a title to add it, even offline.</string>
+    <plurals name="watchlist_count">
+        <item quantity="one">%d title</item>
+        <item quantity="other">%d titles</item>
+    </plurals>
+    <plurals name="watchlist_waiting">
+        <item quantity="one">%d change waiting for Seerr</item>
+        <item quantity="other">%d changes waiting for Seerr</item>
+    </plurals>
 </resources>

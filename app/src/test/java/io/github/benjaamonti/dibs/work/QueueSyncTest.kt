@@ -3,6 +3,8 @@ package io.github.benjaamonti.dibs.work
 import io.github.benjaamonti.dibs.data.PendingDao
 import io.github.benjaamonti.dibs.data.PendingRequest
 import io.github.benjaamonti.dibs.data.RemoteRequest
+import io.github.benjaamonti.dibs.data.TmdbItem
+import io.github.benjaamonti.dibs.data.WatchlistItem
 import io.github.benjaamonti.dibs.data.SeerrClient
 import io.github.benjaamonti.dibs.data.ServiceTag
 import io.github.benjaamonti.dibs.data.RootFolder
@@ -41,6 +43,16 @@ private class FakeQueue(vararg items: PendingRequest) : PendingDao {
     override suspend fun getRemote() = remote
     override suspend fun clearRemote() { remote = emptyList() }
     override suspend fun deleteRemote(mediaType: String, tmdbId: Int) { remote = remote.filterNot { it.mediaType == mediaType && it.tmdbId == tmdbId } }
+    var watch = listOf<WatchlistItem>()
+    private fun WatchlistItem.isKey(t: String, id: Int) = mediaType == t && tmdbId == id
+    override fun observeWatchlist(): Flow<List<WatchlistItem>> = TODO("not used here")
+    override suspend fun getWatchlist() = watch
+    override suspend fun putWatch(item: WatchlistItem) { watch = watch.filterNot { it.isKey(item.mediaType, item.tmdbId) } + item }
+    override suspend fun deleteWatch(mediaType: String, tmdbId: Int) { watch = watch.filterNot { it.isKey(mediaType, tmdbId) } }
+    override suspend fun watchAdded(mediaType: String, tmdbId: Int) { watch = watch.map { if (it.isKey(mediaType, tmdbId) && it.pending == "add") it.copy(pending = null) else it } }
+    override suspend fun watchRemoved(mediaType: String, tmdbId: Int) { watch = watch.filterNot { it.isKey(mediaType, tmdbId) && it.pending == "remove" } }
+    override suspend fun clearSyncedWatch() { watch = watch.filter { it.pending != null } }
+    override suspend fun insertWatch(rows: List<WatchlistItem>) { watch = watch + rows.filter { r -> watch.none { it.isKey(r.mediaType, r.tmdbId) } } }
     override suspend fun insertRemote(rows: List<RemoteRequest>) { remote = rows }
 }
 
@@ -139,6 +151,52 @@ class QueueSyncTest {
         syncRemote(queue, client)
         assertEquals(listOf("GET /api/v1/status", "GET /api/v1/auth/me", "GET /api/v1/request?requestedBy=7&skip=0&take=100"),
             List(3) { server.takeRequest().let { "${it.method} ${it.path}" } })
+    }
+
+    private val matrix = TmdbItem(id = 603, mediaType = "movie", title = "Matrix", posterPath = "/m.jpg", releaseDate = "1999-03-31")
+
+    @Test fun `watchlist star - offline changes queue up, and undoing one that hasn't left drops it`() = runBlocking {
+        val q = FakeQueue()
+        setWatchlisted(q, matrix, on = true)
+        assertEquals(listOf(WatchlistItem(603, "movie", "Matrix", "/m.jpg", "1999", "add", q.watch[0].addedAt)), q.watch)
+        setWatchlisted(q, matrix, on = false)
+        assertEquals("never sent: nothing to undo on Seerr", emptyList<WatchlistItem>(), q.watch)
+
+        q.watch = listOf(WatchlistItem(603, "movie", "Matrix", null)) // as Seerr has it
+        setWatchlisted(q, matrix, on = false)
+        assertEquals("remove", q.watch.single().pending)
+        setWatchlisted(q, matrix, on = true)
+        assertEquals(null, q.watch.single().pending) // back as Seerr has it: nothing to send
+    }
+
+    @Test fun `watchlist sync - sends the changes, then takes Seerr's list keeping titles it knows`() = runBlocking {
+        val q = FakeQueue()
+        q.watch = listOf(
+            WatchlistItem(603, "movie", "Matrix", "/m.jpg", "1999", "add"),
+            WatchlistItem(1399, "tv", "GoT", null, pending = "remove"),
+        )
+        respondSeerrStatus()
+        respond(201) // POST Matrix
+        respond(204) // DELETE GoT
+        respond(200, """{"page": 1, "totalPages": 1, "results": [
+            {"tmdbId": 603, "mediaType": "movie", "title": "Matrix"},
+            {"tmdbId": 68006, "mediaType": "tv", "title": "Taken", "createdAt": "2026-12-01T10:00:00.000Z"}]}""")
+        respond(200, """{"name": "Taken", "firstAirDate": "2017-02-27", "posterPath": "/t.jpg"}""")
+
+        syncWatchlist(q, seerr())
+
+        assertEquals(setOf("Matrix" to "/m.jpg", "Taken" to "/t.jpg"), q.watch.map { it.title to it.posterPath }.toSet())
+        assertEquals(listOf(null, null), q.watch.map { it.pending })
+        val sent = List(4) { server.takeRequest() }.drop(1).map { "${it.method} ${it.path}" }
+        assertEquals(listOf("POST /api/v1/watchlist", "DELETE /api/v1/watchlist/1399?mediaType=tv", "GET /api/v1/discover/watchlist?page=1"), sent)
+    }
+
+    @Test fun `watchlist sync - Seerr unreachable keeps every change for later, and wake-ups wait for it`() = runBlocking {
+        val q = FakeQueue().apply { watch = listOf(WatchlistItem(603, "movie", "Matrix", null, pending = "add")) }
+        syncWatchlist(q, deadSeerr())
+        assertEquals("add", q.watch.single().pending)
+        val r = syncQueue(q, deadSeerr(), wifiOnly = true, net = NetState(onWifi = false, onVpn = false))
+        assertEquals(listOf(WakeUp.WIFI), r.waitFor) // only a watchlist change waits, and still gets the Wi-Fi wake-up
     }
 
     @Test fun `remote requests - Seerr unreachable keeps what is there`() = runBlocking {

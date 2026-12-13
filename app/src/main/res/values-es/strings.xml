@@ -192,4 +192,17 @@
     <string name="display">Pantalla</string>
     <string name="show_type_pill">Mostrar etiqueta PELÍCULA / SERIE</string>
     <string name="show_type_pill_help">En los pósters, las tarjetas de pedidos y la ficha del título.</string>
+    <string name="tab_watchlist">Watchlist</string>
+    <string name="watchlist_star">Watchlist</string>
+    <string name="watchlist_empty">Todavía no hay nada. Tocá la estrella en un título para agregarlo, aunque no tengas conexión.</string>
+    <plurals name="watchlist_count">
+        <item quantity="one">%d título</item>
+        <item quantity="many">%d títulos</item>
+        <item quantity="other">%d títulos</item>
+    </plurals>
+    <plurals name="watchlist_waiting">
+        <item quantity="one">%d cambio esperando a Seerr</item>
+        <item quantity="many">%d cambios esperando a Seerr</item>
+        <item quantity="other">%d cambios esperando a Seerr</item>
+    </plurals>
 </resources>

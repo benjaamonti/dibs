@@ -22,7 +22,10 @@ class SendQueueWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val dao = AppDb.get(applicationContext).dao()
         val seerr = SeerrClient(cfg.seerrUrl, cfg.seerrKey)
         val result = syncQueue(dao, seerr, cfg.wifiOnly, net, attempt = runAttemptCount)
-        if (net.onWifi || !cfg.wifiOnly) syncRemote(dao, seerr) // after sending, so what just went shows up
+        if (net.onWifi || !cfg.wifiOnly) {
+            syncRemote(dao, seerr) // after sending, so what just went shows up
+            syncWatchlist(dao, seerr)
+        }
         if (result.sent > 0) {
             NotificationHelper.showSyncSuccessNotification(applicationContext, result.sent)
         }

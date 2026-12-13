@@ -61,6 +61,8 @@ fun DetailScreen(
     episodes: Map<Int, Result<List<Episode>>> = emptyMap(), // by season, as the user opened them
     onLoadEpisodes: (Int) -> Unit = {},
     onOpenItem: (TmdbItem) -> Unit = {}, // another title (a collection's)
+    watchlisted: Boolean = false, // on the user's Seerr watchlist (or about to be)
+    onWatchlist: (Boolean) -> Unit = {},
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val side = gutter() // tablets: a centred column; the backdrop still runs edge to edge
     // Show the search data right away, swap in the full details once loaded.
@@ -235,7 +237,7 @@ fun DetailScreen(
                 }
             }
 
-            DetailTopBar(d.displayTitle, scrolled = scrolled, onBack = onBack)
+            DetailTopBar(d.displayTitle, scrolled = scrolled, onBack = onBack, watchlisted = watchlisted, onWatchlist = onWatchlist)
         }
     }
 }
@@ -245,7 +247,7 @@ fun DetailScreen(
  * and shows the title, so content never runs under the status bar.
  */
 @Composable
-private fun DetailTopBar(title: String, scrolled: Boolean, onBack: () -> Unit) {
+private fun DetailTopBar(title: String, scrolled: Boolean, onBack: () -> Unit, watchlisted: Boolean, onWatchlist: (Boolean) -> Unit) {
     val bar by animateFloatAsState(if (scrolled) 1f else 0f, tween(200), label = "bar")
     val ground = MaterialTheme.colorScheme.background
     Column(Modifier.fillMaxWidth().background(ground.copy(alpha = bar))) {
@@ -266,8 +268,22 @@ private fun DetailTopBar(title: String, scrolled: Boolean, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = bar),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
+            // Seerr's watchlist star, as a screen action. Works offline: it syncs later.
+            val disc = Mocha.Crust.copy(alpha = 0.6f * (1 - bar))
+            IconToggleButton(
+                checked = watchlisted,
+                onCheckedChange = onWatchlist,
+                colors = IconButtonDefaults.iconToggleButtonColors(
+                    containerColor = disc,
+                    contentColor = lerp(Color.White, MaterialTheme.colorScheme.onSurface, bar),
+                    checkedContainerColor = disc,
+                    checkedContentColor = lerp(Mocha.Lavender, MaterialTheme.colorScheme.primary, bar), // the accent; yellow means "waiting on this phone"
+                ),
+            ) {
+                HeroIcon(if (watchlisted) R.drawable.hi_star_solid else R.drawable.hi_star_outline, contentDescription = stringResource(R.string.watchlist_star))
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = bar))
     }
